@@ -1,0 +1,6 @@
+{
+  "name": "AgriNova",
+  "description": "Native Android agricultural platform with crop/seed/medicine encyclopedia, farm calculators, live weather/news/mandi data, AI Plant Doctor, farm management tools, and farmer social community.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

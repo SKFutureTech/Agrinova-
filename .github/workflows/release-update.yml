@@ -1,0 +1,146 @@
+name: Build & Publish AgriNova Self-Update APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: "New numeric versionCode (must be higher than previous release, e.g. 2)"
+        required: true
+        default: "2"
+      version_name:
+        description: "Version name (e.g. 1.0.2)"
+        required: true
+        default: "1.0.2"
+      release_notes:
+        description: "Release notes shown to users in the Update Dialog"
+        required: true
+        default: "Bug fixes, faster performance, and latest updates."
+      force_update:
+        description: "Require users to install this update before continuing"
+        required: true
+        type: boolean
+        default: false
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Decode debug keystore if needed
+        run: |
+          if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+          fi
+
+      - name: Resolve release metadata & bump version in app/build.gradle.kts
+        id: meta
+        env:
+          INPUT_CODE: ${{ github.event.inputs.version_code }}
+          INPUT_NAME: ${{ github.event.inputs.version_name }}
+          INPUT_NOTES: ${{ github.event.inputs.release_notes }}
+          INPUT_FORCE: ${{ github.event.inputs.force_update }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            V_CODE="$INPUT_CODE"
+            V_NAME="$INPUT_NAME"
+            NOTES="$INPUT_NOTES"
+            FORCE="$INPUT_FORCE"
+          else
+            TAG_NAME="${GITHUB_REF_NAME#v}"
+            V_NAME="$TAG_NAME"
+            V_CODE=$(grep -oP 'versionCode\s*=\s*\K\d+' app/build.gradle.kts || echo "2")
+            NOTES="AgriNova release v${V_NAME}"
+            FORCE="false"
+          fi
+
+          sed -i -E "s/versionCode\s*=\s*[0-9]+/versionCode = ${V_CODE}/" app/build.gradle.kts
+          sed -i -E "s/versionName\s*=\s*\"[^\"]+\"/versionName = \"${V_NAME}\"/" app/build.gradle.kts
+
+          echo "version_code=${V_CODE}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${V_NAME}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${V_NAME}" >> "$GITHUB_OUTPUT"
+          echo "force_update=${FORCE}" >> "$GITHUB_OUTPUT"
+          echo "apk_filename=AgriNova-v${V_NAME}.apk" >> "$GITHUB_OUTPUT"
+
+          python3 - "$V_CODE" "$V_NAME" "$GITHUB_REPOSITORY" "$NOTES" "$FORCE" << 'PYEOF'
+          import json, sys
+          v_code = int(sys.argv[1])
+          v_name = sys.argv[2]
+          repo = sys.argv[3]
+          notes = sys.argv[4]
+          force = sys.argv[5].lower() == "true"
+          tag = f"v{v_name}"
+          apk_name = f"AgriNova-{tag}.apk"
+          data = {
+              "latestVersionCode": v_code,
+              "latestVersionName": v_name,
+              "apkUrl": f"https://github.com/{repo}/releases/download/{tag}/{apk_name}",
+              "releaseNotes": notes,
+              "forceUpdate": force,
+          }
+          with open("version.json", "w", encoding="utf-8") as f:
+              json.dump(data, f, indent=2)
+              f.write("\n")
+          PYEOF
+
+      - name: Setup Gradle & Build APK
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
+
+      - name: Build signed APK
+        id: build
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > my-upload-key.jks
+            export KEYSTORE_PATH="${PWD}/my-upload-key.jks"
+            gradle :app:assembleRelease --no-daemon
+            cp app/build/outputs/apk/release/app-release.apk "${{ steps.meta.outputs.apk_filename }}"
+          else
+            gradle :app:assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk "${{ steps.meta.outputs.apk_filename }}"
+          fi
+
+      - name: Commit updated version.json and Gradle version bump
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add version.json app/build.gradle.kts
+          git diff --cached --quiet || git commit -m "chore: release ${{ steps.meta.outputs.tag }} (${{ steps.meta.outputs.version_code }})"
+          git push origin HEAD:main
+
+      - name: Create GitHub Release & Upload APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          APK="${{ steps.meta.outputs.apk_filename }}"
+          NOTES="${{ github.event.inputs.release_notes }}"
+          if [ -z "$NOTES" ]; then
+            NOTES="AgriNova ${TAG}"
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" --title "AgriNova $TAG" --notes "$NOTES"
+          fi

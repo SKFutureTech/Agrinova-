@@ -1,0 +1,520 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidFarmerProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.farmerId is string && data.farmerId.size() >= 4 && data.farmerId.size() <= 24 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.username is string && data.username.size() >= 1 && data.username.size() <= 40 &&
+             data.village is string && data.village.size() <= 80 &&
+             data.district is string && data.district.size() <= 80 &&
+             data.state is string && data.state.size() <= 60 &&
+             data.country is string && data.country.size() <= 60 &&
+             data.farmingInterests is string && data.farmingInterests.size() <= 200 &&
+             data.cropsCultivated is string && data.cropsCultivated.size() <= 200 &&
+             data.experienceYears is string && data.experienceYears.size() <= 40 &&
+             data.bio is string && data.bio.size() <= 300 &&
+             data.followersCount is int && data.followersCount >= 0 &&
+             data.followingCount is int && data.followingCount >= 0 &&
+             data.postsCount is int && data.postsCount >= 0 &&
+             (!('avatarData' in data) || (data.avatarData is string && data.avatarData.size() <= 80000)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFollow(data) {
+      return data.followerUid is string && data.followerUid.size() >= 1 && data.followerUid.size() <= 128 &&
+             data.targetUid is string && data.targetUid.size() >= 1 && data.targetUid.size() <= 128 &&
+             data.followerName is string && data.followerName.size() >= 1 && data.followerName.size() <= 80 &&
+             data.followerFarmerId is string && data.followerFarmerId.size() >= 4 && data.followerFarmerId.size() <= 24 &&
+             data.targetName is string && data.targetName.size() >= 1 && data.targetName.size() <= 80 &&
+             data.targetFarmerId is string && data.targetFarmerId.size() >= 4 && data.targetFarmerId.size() <= 24 &&
+             data.status in ['PENDING', 'ACCEPTED'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isAcceptedFollowData(data) {
+      return !('status' in data) || data.status == 'ACCEPTED';
+    }
+
+    function isAcceptedFollowEdge(followerUid, targetUid) {
+      return exists(/databases/$(database)/documents/follows/$(followerUid + '_' + targetUid)) &&
+             isAcceptedFollowData(get(/databases/$(database)/documents/follows/$(followerUid + '_' + targetUid)).data);
+    }
+
+    function canUsersChat(u1, u2) {
+      return isAcceptedFollowEdge(u1, u2) || isAcceptedFollowEdge(u2, u1);
+    }
+
+    function isValidCommunityPost(data) {
+      return data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+             data.farmerId is string && data.farmerId.size() >= 4 && data.farmerId.size() <= 24 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.district is string && data.district.size() <= 80 &&
+             data.state is string && data.state.size() <= 60 &&
+             data.category in ['CROP_UPDATE', 'FLOWER_FRUIT', 'HARVEST', 'QUESTION', 'MARKET', 'TIP'] &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 1000 &&
+             (!('mediaData' in data) || (data.mediaData is string && data.mediaData.size() <= 250000)) &&
+             data.likesCount is int && data.likesCount >= 0 &&
+             data.commentsCount is int && data.commentsCount >= 0 &&
+             data.reportCount is int && data.reportCount >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPostComment(data) {
+      return data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+             data.farmerId is string && data.farmerId.size() >= 4 && data.farmerId.size() <= 24 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.commentText is string && data.commentText.size() >= 1 && data.commentText.size() <= 400 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidPrivateFarmerData(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.farmerId is string && data.farmerId.size() >= 4 && data.farmerId.size() <= 24 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             (!('village' in data) || (data.village is string && data.village.size() <= 80)) &&
+             (!('taluka' in data) || (data.taluka is string && data.taluka.size() <= 80)) &&
+             (!('district' in data) || (data.district is string && data.district.size() <= 80)) &&
+             (!('state' in data) || (data.state is string && data.state.size() <= 60)) &&
+             (!('bigha' in data) || (data.bigha is number && data.bigha >= 0)) &&
+             (!('mobile' in data) || (data.mobile is string && data.mobile.size() <= 30)) &&
+             (!('bloodGroup' in data) || (data.bloodGroup is string && data.bloodGroup.size() <= 12)) &&
+             (!('points' in data) || (data.points is int && data.points >= 0)) &&
+             (!('showVillagePublic' in data) || data.showVillagePublic is bool) &&
+             (!('showDistrictPublic' in data) || data.showDistrictPublic is bool) &&
+             (!('showCropsPublic' in data) || data.showCropsPublic is bool) &&
+             (!('showExperiencePublic' in data) || data.showExperiencePublic is bool) &&
+             (!('backupJson' in data) || (data.backupJson is string && data.backupJson.size() <= 200000)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUserNotification(data) {
+      return data.type in ['NEW_FOLLOWER', 'FOLLOW_REQUEST', 'FOLLOW_ACCEPTED', 'CHAT', 'COMMUNITY', 'FARM'] &&
+             data.fromUid is string && data.fromUid.size() >= 1 && data.fromUid.size() <= 128 &&
+             data.fromFarmerId is string && data.fromFarmerId.size() >= 4 && data.fromFarmerId.size() <= 24 &&
+             data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 80 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 300 &&
+             data.read is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isUidEdgePairId(pairId) {
+      return isValidId(pairId) &&
+             (pairId.matches('^' + request.auth.uid + '_.+$') || pairId.matches('^.+_' + request.auth.uid + '$'));
+    }
+
+    function isValidConversation(data, convId) {
+      return data.user1Uid is string && data.user1Uid.size() >= 1 && data.user1Uid.size() <= 128 &&
+             data.user2Uid is string && data.user2Uid.size() >= 1 && data.user2Uid.size() <= 128 &&
+             data.user1Uid < data.user2Uid &&
+             convId == data.user1Uid + '_' + data.user2Uid &&
+             data.participantUids is list && data.participantUids.size() == 2 &&
+             data.participantUids[0] == data.user1Uid && data.participantUids[1] == data.user2Uid &&
+             data.user1Name is string && data.user1Name.size() >= 1 && data.user1Name.size() <= 80 &&
+             data.user1FarmerId is string && data.user1FarmerId.size() >= 4 && data.user1FarmerId.size() <= 24 &&
+             data.user2Name is string && data.user2Name.size() >= 1 && data.user2Name.size() <= 80 &&
+             data.user2FarmerId is string && data.user2FarmerId.size() >= 4 && data.user2FarmerId.size() <= 24 &&
+             data.lastMessageText is string && data.lastMessageText.size() <= 300 &&
+             data.lastMessageSenderUid is string && data.lastMessageSenderUid.size() <= 128 &&
+             data.lastMessageAt is timestamp && data.lastMessageAt <= request.time &&
+             data.user1UnreadCount is int && data.user1UnreadCount >= 0 &&
+             data.user2UnreadCount is int && data.user2UnreadCount >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChatMessage(data, convId) {
+      return data.conversationId == convId &&
+             data.participantUids is list && data.participantUids.size() == 2 &&
+             data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+             data.receiverUid is string && data.receiverUid.size() >= 1 && data.receiverUid.size() <= 128 &&
+             data.senderUid != data.receiverUid &&
+             data.senderUid in data.participantUids &&
+             data.receiverUid in data.participantUids &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+             data.senderFarmerId is string && data.senderFarmerId.size() >= 4 && data.senderFarmerId.size() <= 24 &&
+             data.text is string && data.text.size() <= 1000 &&
+             (!('mediaData' in data) || (data.mediaData is string && data.mediaData.size() <= 220000)) &&
+             (data.text.size() >= 1 || ('mediaData' in data && data.mediaData is string && data.mediaData.size() >= 1)) &&
+             data.status in ['SENT', 'READ'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /farmer_profiles/{userId} {
+      allow get, list: if isSignedIn();
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'farmerId', 'displayName', 'username', 'village', 'district', 'state', 'country',
+                         'farmingInterests', 'cropsCultivated', 'experienceYears', 'bio',
+                         'followersCount', 'followingCount', 'postsCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'farmerId', 'displayName', 'username', 'village', 'district', 'state', 'country',
+                         'farmingInterests', 'cropsCultivated', 'experienceYears', 'bio',
+                         'followersCount', 'followingCount', 'postsCount', 'avatarData', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().followersCount == 0 &&
+                       incoming().followingCount == 0 &&
+                       incoming().postsCount == 0 &&
+                       isValidFarmerProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidFarmerProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (
+                           request.auth.uid == userId &&
+                           incoming().followersCount >= 0 &&
+                           incoming().followersCount <= existing().followersCount + 1 &&
+                           incoming().followersCount >= existing().followersCount - 1 &&
+                           incoming().followingCount >= 0 &&
+                           incoming().followingCount <= existing().followingCount + 1 &&
+                           incoming().followingCount >= existing().followingCount - 1 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'farmerId', 'displayName', 'username', 'village', 'district', 'state', 'country',
+                             'farmingInterests', 'cropsCultivated', 'experienceYears', 'bio',
+                             'followersCount', 'followingCount', 'postsCount', 'avatarData', 'updatedAt'
+                           ])
+                         ) ||
+                         (
+                           request.auth.uid != userId &&
+                           (
+                             (
+                               incoming().diff(existing()).affectedKeys().hasOnly(['followersCount', 'updatedAt']) &&
+                               incoming().followersCount == existing().followersCount - 1 &&
+                               existing().followersCount >= 1 &&
+                               exists(/databases/$(database)/documents/follows/$(request.auth.uid + '_' + userId)) &&
+                               isAcceptedFollowData(get(/databases/$(database)/documents/follows/$(request.auth.uid + '_' + userId)).data) &&
+                               !existsAfter(/databases/$(database)/documents/follows/$(request.auth.uid + '_' + userId))
+                             ) ||
+                             (
+                               incoming().diff(existing()).affectedKeys().hasOnly(['followingCount', 'updatedAt']) &&
+                               (
+                                 (incoming().followingCount == existing().followingCount + 1 &&
+                                  exists(/databases/$(database)/documents/follows/$(userId + '_' + request.auth.uid)) &&
+                                  get(/databases/$(database)/documents/follows/$(userId + '_' + request.auth.uid)).data.status == 'PENDING' &&
+                                  existsAfter(/databases/$(database)/documents/follows/$(userId + '_' + request.auth.uid)) &&
+                                  getAfter(/databases/$(database)/documents/follows/$(userId + '_' + request.auth.uid)).data.status == 'ACCEPTED') ||
+                                 (incoming().followingCount == existing().followingCount - 1 &&
+                                  existing().followingCount >= 1 &&
+                                  exists(/databases/$(database)/documents/follows/$(userId + '_' + request.auth.uid)) &&
+                                  isAcceptedFollowData(get(/databases/$(database)/documents/follows/$(userId + '_' + request.auth.uid)).data) &&
+                                  !existsAfter(/databases/$(database)/documents/follows/$(userId + '_' + request.auth.uid)))
+                               )
+                             )
+                           )
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    match /follows/{followId} {
+      allow get: if isSignedIn() && isValidId(followId) &&
+                    (resource == null
+                      ? isUidEdgePairId(followId)
+                      : (existing().followerUid == request.auth.uid || existing().targetUid == request.auth.uid));
+      allow list: if isSignedIn() &&
+                     (resource.data.followerUid == request.auth.uid || resource.data.targetUid == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(followId) &&
+                       incoming().keys().hasAll([
+                         'followerUid', 'targetUid', 'followerName', 'followerFarmerId',
+                         'targetName', 'targetFarmerId', 'status', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'followerUid', 'targetUid', 'followerName', 'followerFarmerId',
+                         'targetName', 'targetFarmerId', 'status', 'createdAt'
+                       ]) &&
+                       incoming().followerUid == request.auth.uid &&
+                       incoming().targetUid != request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       followId == request.auth.uid + '_' + incoming().targetUid &&
+                       isValidFollow(incoming()) &&
+                       exists(/databases/$(database)/documents/farmer_profiles/$(incoming().targetUid));
+
+      allow update: if isSignedIn() &&
+                       isValidId(followId) &&
+                       resource != null &&
+                       existing().targetUid == request.auth.uid &&
+                       existing().status == 'PENDING' &&
+                       incoming().status == 'ACCEPTED' &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status']) &&
+                       isValidFollow(incoming());
+
+      allow delete: if isSignedIn() && isValidId(followId) && resource != null &&
+                       (existing().followerUid == request.auth.uid || existing().targetUid == request.auth.uid);
+    }
+
+    match /community_posts/{postId} {
+      allow get, list: if isSignedIn();
+
+      allow create: if isSignedIn() &&
+                       isValidId(postId) &&
+                       incoming().keys().hasAll([
+                         'authorUid', 'farmerId', 'authorName', 'district', 'state', 'category',
+                         'content', 'likesCount', 'commentsCount', 'reportCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'authorUid', 'farmerId', 'authorName', 'district', 'state', 'category',
+                         'content', 'mediaData', 'likesCount', 'commentsCount', 'reportCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().authorUid == request.auth.uid &&
+                       incoming().likesCount == 0 &&
+                       incoming().commentsCount == 0 &&
+                       incoming().reportCount == 0 &&
+                       isValidCommunityPost(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(postId) &&
+                       isValidCommunityPost(incoming()) &&
+                       incoming().authorUid == existing().authorUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (
+                           request.auth.uid == existing().authorUid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['content', 'category', 'mediaData', 'updatedAt'])
+                         ) ||
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+                           (
+                             (incoming().likesCount == existing().likesCount + 1 &&
+                              existsAfter(/databases/$(database)/documents/community_posts/$(postId)/likes/$(request.auth.uid))) ||
+                             (incoming().likesCount == existing().likesCount - 1 &&
+                              existing().likesCount >= 1 &&
+                              !existsAfter(/databases/$(database)/documents/community_posts/$(postId)/likes/$(request.auth.uid)))
+                           )
+                         ) ||
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['commentsCount', 'updatedAt']) &&
+                           incoming().commentsCount == existing().commentsCount + 1
+                         ) ||
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['reportCount', 'updatedAt']) &&
+                           incoming().reportCount == existing().reportCount + 1
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(postId) && existing().authorUid == request.auth.uid;
+
+      match /likes/{userId} {
+        allow get, list: if isSignedIn() && request.auth.uid == userId;
+        allow create: if isSignedIn() &&
+                         isValidId(postId) &&
+                         isValidId(userId) &&
+                         request.auth.uid == userId &&
+                         incoming().keys().hasAll(['userId', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'createdAt']) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         exists(/databases/$(database)/documents/community_posts/$(postId));
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(postId) && isValidId(userId) && request.auth.uid == userId;
+      }
+
+      match /comments/{commentId} {
+        allow get, list: if isSignedIn();
+        allow create: if isSignedIn() &&
+                         isValidId(postId) &&
+                         isValidId(commentId) &&
+                         incoming().keys().hasAll(['authorUid', 'farmerId', 'authorName', 'commentText', 'createdAt']) &&
+                         incoming().keys().hasOnly(['authorUid', 'farmerId', 'authorName', 'commentText', 'createdAt']) &&
+                         incoming().authorUid == request.auth.uid &&
+                         isValidPostComment(incoming()) &&
+                         exists(/databases/$(database)/documents/community_posts/$(postId));
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(postId) && isValidId(commentId) && existing().authorUid == request.auth.uid;
+      }
+    }
+
+    match /users/{userId}/private_profile/{docId} {
+      allow get, list: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isSignedIn() &&
+                       isValidId(docId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'farmerId', 'name', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'farmerId', 'name', 'village', 'taluka', 'district', 'state',
+                         'bigha', 'mobile', 'bloodGroup', 'points',
+                         'showVillagePublic', 'showDistrictPublic', 'showCropsPublic', 'showExperiencePublic',
+                         'backupJson', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidPrivateFarmerData(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(docId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidPrivateFarmerData(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'farmerId', 'name', 'village', 'taluka', 'district', 'state',
+                         'bigha', 'mobile', 'bloodGroup', 'points',
+                         'showVillagePublic', 'showDistrictPublic', 'showCropsPublic', 'showExperiencePublic',
+                         'backupJson', 'updatedAt'
+                       ]);
+      allow delete: if isSignedIn() && isValidId(docId) && request.auth.uid == userId;
+    }
+
+    match /users/{userId}/notifications/{notifId} {
+      allow get, list: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isSignedIn() &&
+                       isValidId(notifId) &&
+                       incoming().keys().hasAll(['type', 'fromUid', 'fromFarmerId', 'fromName', 'message', 'read', 'createdAt']) &&
+                       incoming().keys().hasOnly(['type', 'fromUid', 'fromFarmerId', 'fromName', 'message', 'read', 'createdAt']) &&
+                       incoming().fromUid == request.auth.uid &&
+                       incoming().read == false &&
+                       isValidUserNotification(incoming()) &&
+                       (
+                         request.auth.uid == userId ||
+                         exists(/databases/$(database)/documents/follows/$(request.auth.uid + '_' + userId)) ||
+                         existsAfter(/databases/$(database)/documents/follows/$(request.auth.uid + '_' + userId)) ||
+                         exists(/databases/$(database)/documents/follows/$(userId + '_' + request.auth.uid)) ||
+                         existsAfter(/databases/$(database)/documents/follows/$(userId + '_' + request.auth.uid))
+                       );
+      allow update: if isSignedIn() &&
+                       isValidId(notifId) &&
+                       request.auth.uid == userId &&
+                       isValidUserNotification(incoming()) &&
+                       incoming().fromUid == existing().fromUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isSignedIn() && isValidId(notifId) && request.auth.uid == userId;
+    }
+
+    match /conversations/{convId} {
+      allow get: if isSignedIn() && isValidId(convId) &&
+                    (resource == null ? isUidEdgePairId(convId) : (request.auth.uid in resource.data.participantUids));
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participantUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(convId) &&
+                       incoming().keys().hasAll([
+                         'user1Uid', 'user2Uid', 'participantUids',
+                         'user1Name', 'user1FarmerId', 'user2Name', 'user2FarmerId',
+                         'lastMessageText', 'lastMessageSenderUid', 'lastMessageAt',
+                         'user1UnreadCount', 'user2UnreadCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'user1Uid', 'user2Uid', 'participantUids',
+                         'user1Name', 'user1FarmerId', 'user2Name', 'user2FarmerId',
+                         'lastMessageText', 'lastMessageSenderUid', 'lastMessageAt',
+                         'user1UnreadCount', 'user2UnreadCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       request.auth.uid in incoming().participantUids &&
+                       incoming().user1UnreadCount == 0 &&
+                       incoming().user2UnreadCount == 0 &&
+                       isValidConversation(incoming(), convId) &&
+                       canUsersChat(incoming().user1Uid, incoming().user2Uid) &&
+                       exists(/databases/$(database)/documents/farmer_profiles/$(incoming().user1Uid)) &&
+                       exists(/databases/$(database)/documents/farmer_profiles/$(incoming().user2Uid));
+
+      allow update: if isSignedIn() &&
+                       isValidId(convId) &&
+                       resource != null &&
+                       request.auth.uid in existing().participantUids &&
+                       incoming().user1Uid == existing().user1Uid &&
+                       incoming().user2Uid == existing().user2Uid &&
+                       incoming().participantUids == existing().participantUids &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidConversation(incoming(), convId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'user1Name', 'user1FarmerId', 'user2Name', 'user2FarmerId',
+                         'lastMessageText', 'lastMessageSenderUid', 'lastMessageAt',
+                         'user1UnreadCount', 'user2UnreadCount', 'updatedAt'
+                       ]) &&
+                       (
+                         canUsersChat(existing().user1Uid, existing().user2Uid) ||
+                         (
+                           incoming().lastMessageText == existing().lastMessageText &&
+                           incoming().lastMessageSenderUid == existing().lastMessageSenderUid &&
+                           incoming().lastMessageAt == existing().lastMessageAt &&
+                           (
+                             (request.auth.uid == existing().user1Uid && incoming().user1UnreadCount == 0 && incoming().user2UnreadCount == existing().user2UnreadCount) ||
+                             (request.auth.uid == existing().user2Uid && incoming().user2UnreadCount == 0 && incoming().user1UnreadCount == existing().user1UnreadCount)
+                           )
+                         )
+                       ) &&
+                       (
+                         incoming().lastMessageSenderUid == existing().lastMessageSenderUid ||
+                         incoming().lastMessageSenderUid == request.auth.uid
+                       ) &&
+                       (
+                         (request.auth.uid == existing().user1Uid &&
+                          (incoming().user1UnreadCount == 0 || incoming().user1UnreadCount == existing().user1UnreadCount) &&
+                          (incoming().user2UnreadCount == existing().user2UnreadCount || incoming().user2UnreadCount == existing().user2UnreadCount + 1)) ||
+                         (request.auth.uid == existing().user2Uid &&
+                          (incoming().user2UnreadCount == 0 || incoming().user2UnreadCount == existing().user2UnreadCount) &&
+                          (incoming().user1UnreadCount == existing().user1UnreadCount || incoming().user1UnreadCount == existing().user1UnreadCount + 1))
+                       );
+
+      allow delete: if false;
+
+      match /messages/{msgId} {
+        allow get: if isSignedIn() && isValidId(convId) && isValidId(msgId) &&
+                      (resource == null ? isUidEdgePairId(convId) : (request.auth.uid in resource.data.participantUids));
+        allow list: if isSignedIn() && isUidEdgePairId(convId) && request.auth.uid in resource.data.participantUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(convId) &&
+                         isValidId(msgId) &&
+                         incoming().keys().hasAll([
+                           'conversationId', 'participantUids', 'senderUid', 'receiverUid',
+                           'senderName', 'senderFarmerId', 'text', 'status', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'conversationId', 'participantUids', 'senderUid', 'receiverUid',
+                           'senderName', 'senderFarmerId', 'text', 'mediaData', 'status', 'createdAt'
+                         ]) &&
+                         incoming().senderUid == request.auth.uid &&
+                         incoming().status == 'SENT' &&
+                         isValidChatMessage(incoming(), convId) &&
+                         canUsersChat(incoming().senderUid, incoming().receiverUid) &&
+                         exists(/databases/$(database)/documents/conversations/$(convId)) &&
+                         get(/databases/$(database)/documents/conversations/$(convId)).data.participantUids == incoming().participantUids;
+
+        allow update: if isSignedIn() &&
+                         isValidId(convId) &&
+                         isValidId(msgId) &&
+                         resource != null &&
+                         request.auth.uid == existing().receiverUid &&
+                         request.auth.uid in existing().participantUids &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status']) &&
+                         incoming().status == 'READ' &&
+                         isValidChatMessage(incoming(), convId);
+
+        allow delete: if false;
+      }
+    }
+  }
+}

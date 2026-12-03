@@ -1,0 +1,1550 @@
+AGRINOVA – COMPLETE EXISTING APPLICATION REPAIR, UPGRADE, REDESIGN AND ANDROID APK BUILD
+
+MASTER EXECUTION PROMPT
+
+FOLLOW/UNFOLLOW BUG FIX + REAL-TIME PRIVATE CHAT BETWEEN TWO MOBILE DEVICES + COMPLETE UI REDESIGN + ALL EXISTING FEATURES + FIREBASE SECURITY + COMPLETE SOURCE CODE + ACTUAL ANDROID APK
+
+You are working on my existing AgriNova agricultural application.
+
+Your responsibility is to inspect, repair, upgrade, redesign, optimize and complete my existing AgriNova application.
+
+This is an existing application. It is not a new demo project.
+
+The existing project, source code, database structure, assets, Firebase integration and existing functionality must remain the foundation of this work.
+
+I want a complete, professional, functional and updated agricultural application.
+
+Do not create an unnecessary duplicate application.
+
+Do not replace existing working functionality with fake screens, demo data, placeholder buttons or simplified modules.
+
+Do not unnecessarily remove, overwrite or damage existing source code, datasets, database records, configurations or functionality.
+
+Work directly on the existing project.
+
+If the current environment supports editing, testing and building the application, execute the work instead of merely explaining how it could be done.
+
+---
+
+1. FIRST STEP – INSPECT THE ENTIRE EXISTING PROJECT
+
+Before making any modifications, thoroughly inspect the existing AgriNova project.
+
+Understand the existing application architecture and its dependencies.
+
+Inspect:
+
+- Complete existing project structure.
+- Existing HTML files.
+- JavaScript files.
+- CSS files.
+- Existing UI components.
+- Existing Android source code.
+- Kotlin or Java files.
+- Android Manifest.
+- Gradle files.
+- Build configurations.
+- Firebase configuration.
+- Firebase Authentication.
+- Firestore database.
+- Firebase Storage.
+- Firebase Cloud Messaging.
+- Cloud Functions, if present.
+- Firestore Security Rules.
+- Existing Firebase data structures.
+- Farmer profiles.
+- Farmer IDs.
+- Community modules.
+- Follow and Unfollow logic.
+- Chat implementation.
+- Notification system.
+- Existing datasets.
+- Agricultural databases.
+- Images and assets.
+- Existing APIs.
+- Existing authentication logic.
+- Existing navigation.
+- Existing application state management.
+- Existing error handling.
+- Existing application permissions.
+
+Identify the actual application architecture before making modifications.
+
+Determine whether the existing application is:
+
+- HTML/CSS/JavaScript based.
+- A native Android application.
+- Kotlin based.
+- Java based.
+- WebView based.
+- A hybrid application.
+- Or another existing architecture.
+
+Use the architecture already present wherever practical.
+
+Do not unnecessarily migrate the application to another technology.
+
+Do not create multiple duplicate projects.
+
+Create a clear understanding of the existing project and identify the actual errors before implementing fixes.
+
+---
+
+2. CRITICAL BUG FIX – FOLLOW AND UNFOLLOW PERMISSION_DENIED
+
+The existing AgriNova application has a serious Follow button problem.
+
+When I attempt to follow another farmer, the application displays an error similar to:
+
+PERMISSION_DENIED: Missing or insufficient permissions.
+
+This error must be investigated and repaired at its actual root cause.
+
+Do not hide the error.
+
+Do not display fake success messages.
+
+Do not temporarily disable Firebase Security Rules.
+
+Do not allow unrestricted database access.
+
+2.1 Inspect the Complete Follow System
+
+Inspect all existing Follow and Unfollow implementations.
+
+Inspect:
+
+- FirestoreSocialRepository.kt, if present.
+- Follow functions.
+- Unfollow functions.
+- Follow button state.
+- Follow button loading state.
+- Firestore collection paths.
+- Firestore document paths.
+- Follow document IDs.
+- Firebase Authentication UID.
+- Farmer profile IDs.
+- followerUid.
+- targetUid.
+- followerFarmerId.
+- targetFarmerId.
+- followerName.
+- targetName.
+- createdAt.
+- followersCount.
+- followingCount.
+- Existing follow relationship validation functions.
+- Existing isValidFollow(data) functions, if present.
+- Firestore Security Rules.
+- Transaction logic.
+- Batch operations.
+- Database queries.
+- Existing notifications.
+- Existing follower and following lists.
+
+Inspect the actual database structure before assuming how follow relationships are stored.
+
+2.2 Identify the Actual Root Cause
+
+Determine precisely which operation is causing the Permission Denied error.
+
+Investigate:
+
+- Firestore document read.
+- Firestore document creation.
+- Firestore document deletion.
+- Counter update.
+- Profile lookup.
+- Authentication validation.
+- Transaction.
+- Batch operation.
+- Security Rules validation.
+- Document ID mismatch.
+- Incorrect field names.
+- Missing required fields.
+- Incorrect field types.
+- Invalid UID.
+- Invalid target profile.
+- Incorrect permissions.
+- Existing relationship conflicts.
+
+Compare the actual source code against the existing Firestore Security Rules.
+
+Do not guess the cause.
+
+2.3 Implement a Complete Secure Follow System
+
+Repair the Follow and Unfollow functionality properly.
+
+Requirements:
+
+1. Follow must work for authenticated farmers.
+2. Prevent users from following themselves.
+3. Prevent duplicate follow relationships.
+4. Use Firebase Authentication UID as the internal identity.
+5. Use deterministic follow document IDs where appropriate.
+6. Ensure document IDs match Security Rules validation.
+7. Ensure every required field is present.
+8. Ensure field names and types match the actual Rules.
+9. Ensure the target farmer profile exists.
+10. Implement reliable Follow and Unfollow operations.
+11. Ensure follower and following relationships are consistent.
+12. Ensure follower and following counts remain accurate.
+13. Handle duplicate requests.
+14. Handle simultaneous requests safely.
+15. Handle network failures.
+16. Handle transaction failures.
+17. Provide understandable error messages.
+18. Update the UI correctly.
+19. Roll back optimistic updates if the backend rejects the operation.
+20. Ensure relationship state persists after application restart.
+21. Ensure users cannot modify another farmer's relationship records.
+22. Ensure users cannot manipulate follower counts.
+23. Ensure invalid or deleted profiles are handled correctly.
+
+Use atomic database operations, secure transactions or trusted backend operations where necessary.
+
+Do not allow client users to arbitrarily update another farmer's follower counters.
+
+2.4 Secure Firestore Security Rules
+
+Inspect and repair the existing Firestore Security Rules.
+
+Generate Rules that match the actual implemented application operations.
+
+Requirements:
+
+- Secure authenticated permissions.
+- UID-based validation.
+- Follow relationship validation.
+- Unfollow validation.
+- Target profile validation where supported.
+- Duplicate prevention.
+- Authorized reads.
+- Authorized writes.
+- Protected counters.
+- Protected farmer data.
+- Secure notification access.
+- Existing module permissions preserved.
+
+Never use unrestricted permissions such as:
+
+allow read, write: if true;
+
+Do not weaken the database security to make the Follow button work.
+
+Do not delete existing data.
+
+2.5 Follow Button UI
+
+The Follow button must display the correct state:
+
+- Follow.
+- Following.
+- Loading.
+- Error where appropriate.
+
+After following:
+
+- Update the button.
+- Update the following list.
+- Update the target farmer's followers list.
+- Update the counts correctly.
+- Create a follow notification where implemented.
+
+After unfollowing:
+
+- Remove the relationship.
+- Update both lists.
+- Update counts.
+- Change the button back to Follow.
+
+2.6 Follow Testing
+
+Test using two independent authenticated accounts.
+
+Test:
+
+- First-time Follow.
+- Unfollow.
+- Re-follow.
+- Duplicate Follow.
+- Network interruption.
+- Missing target profile.
+- Unauthorized operations.
+- Application restart.
+- Follower count.
+- Following count.
+- Invalid requests.
+- Security Rules validation.
+
+Do not claim the Follow bug is fixed until the implementation has been checked and the available tests have been completed.
+
+---
+
+3. COMPLETE REAL-TIME PRIVATE CHAT – TWO DIFFERENT MOBILE PHONES
+
+This is one of the most important features of AgriNova.
+
+I want a genuine, fully functional, secure private messaging system.
+
+I do not want a fake chat screen.
+
+I do not want simulated messages.
+
+I do not want messages stored only on one device.
+
+I do not want a chat interface that displays hardcoded messages.
+
+I want Farmer A to use AgriNova on one Android mobile phone and Farmer B to use AgriNova on another Android mobile phone, and both farmers must be able to communicate with each other in real time through the actual backend.
+
+Inspect the existing chat system before modifying it.
+
+If an existing messaging system is present, repair and upgrade it instead of creating a duplicate system.
+
+3.1 Message Button on Every Farmer Profile
+
+Add a professional and clearly visible Message button on farmer profile screens.
+
+The profile should contain:
+
+- Follow or Following button.
+- Message button.
+- Farmer profile information.
+- Farmer ID where appropriate.
+
+When a user taps Message:
+
+- Open the correct private conversation.
+- Reuse an existing conversation where one already exists.
+- Prevent duplicate conversations.
+- Create a new conversation when appropriate.
+- Load existing messages.
+- Allow sending messages immediately.
+- Display the correct farmer's name and profile information.
+
+Add a Chat shortcut in the main AgriNova dashboard.
+
+Add a Chat entry in the Farmer Community section.
+
+3.2 Real Messaging Between Two Different Android Mobile Devices
+
+Implement real-time messaging using Firebase Firestore.
+
+Example:
+
+Farmer A is logged into AgriNova on Mobile A.
+
+Farmer B is logged into AgriNova on Mobile B.
+
+Farmer A opens Farmer B's profile and taps Message.
+
+Farmer A sends a text message.
+
+Farmer B must receive and see the message on Mobile B without manually refreshing the application, whenever the devices are online and the backend is available.
+
+Farmer B must be able to reply.
+
+Farmer A must receive and see the reply in real time.
+
+This must work across separate Android devices and separate authenticated accounts.
+
+Messages must be stored in the actual backend.
+
+Do not use local-only storage as the messaging backend.
+
+Use Firestore real-time listeners or the appropriate existing real-time architecture.
+
+3.3 Conversation Structure
+
+Implement a secure and maintainable conversation structure compatible with the existing database.
+
+Each conversation should support:
+
+- Unique conversation ID.
+- Participant UIDs.
+- Conversation creation timestamp.
+- Last message timestamp.
+- Last message preview where appropriate.
+- Unread tracking.
+- Conversation status where necessary.
+- Participant metadata where appropriate.
+- Secure conversation membership.
+
+Use deterministic conversation IDs or another reliable backend method to prevent duplicate conversations between the same two farmers.
+
+Validate participant membership.
+
+Only authorized participants may access a conversation.
+
+Do not allow users to access private conversations by changing document IDs or URLs.
+
+3.4 Real-Time Text Messaging
+
+Implement:
+
+- Real-time text messages.
+- Sender UID.
+- Receiver or participant identification.
+- Message text.
+- Message timestamp.
+- Message status where supported.
+- Message ordering.
+- Message history.
+- Last message preview.
+- Unread count.
+- Conversation list.
+- Empty conversation state.
+- Loading state.
+- Error state.
+- Failed message retry.
+- Network interruption handling.
+- Message pagination.
+- Older message loading.
+
+Use reliable backend timestamps where appropriate.
+
+Prevent invalid messages.
+
+Validate message content and size.
+
+Handle duplicate message submissions safely.
+
+3.5 Professional Chat Interface
+
+Redesign the Chat screen to look like a professional modern mobile messaging application.
+
+The interface should include:
+
+- Farmer profile image.
+- Farmer name.
+- Farmer ID where appropriate.
+- Online status only if reliably implemented.
+- Message bubbles.
+- Sender and receiver styles.
+- Message timestamps.
+- Message input field.
+- Send button.
+- Image attachment button.
+- Loading indicator.
+- Error indicator.
+- Retry controls.
+- Empty chat state.
+- Proper keyboard handling.
+- Appropriate scrolling.
+- Auto-scroll when appropriate.
+- Responsive layout.
+- Proper Android navigation behavior.
+
+Use clean, compact, readable UI.
+
+Do not use oversized icons.
+
+Do not allow the keyboard, message input or message bubbles to overlap.
+
+Make the chat interface feel like a real messaging application, not a basic demo.
+
+3.6 Message States
+
+Implement actual message states where supported:
+
+- Sending.
+- Sent.
+- Delivered, if reliably supported.
+- Read.
+
+Do not display fake delivery indicators.
+
+Do not mark messages as read before the recipient actually opens or reads the conversation according to the implemented behavior.
+
+Implement reliable read status updates using secure backend operations where necessary.
+
+3.7 Unread Messages
+
+Implement:
+
+- Unread message count.
+- Unread count in the Chat shortcut.
+- Unread count in conversation list.
+- Conversation read tracking.
+- Appropriate unread count reset.
+- Secure unread updates.
+- Correct behavior after restarting the application.
+
+Do not allow users to arbitrarily modify another participant's unread count.
+
+3.8 Image Sharing in Private Chat
+
+Implement secure image messaging where the existing Firebase Storage setup supports it.
+
+Requirements:
+
+- Select images from the Android gallery.
+- Upload images to Firebase Storage.
+- Display upload progress.
+- Handle upload failures.
+- Retry uploads where appropriate.
+- Store image references in message records.
+- Display received images.
+- Secure image access.
+- Validate image size and type.
+- Protect private image files.
+
+Do not expose private images publicly without appropriate authorization.
+
+3.9 Notifications for Private Messages
+
+Implement real notifications for incoming messages.
+
+When Farmer A sends a message to Farmer B:
+
+- Notify Farmer B where notification permissions and delivery are available.
+- Display the sender's name.
+- Display a safe message preview where permitted.
+- Open the correct conversation when notification is tapped.
+- Handle foreground notifications.
+- Handle background notifications.
+- Handle notification tap navigation.
+- Update unread counts.
+- Avoid notifying the sender.
+- Avoid unnecessary duplicate notifications.
+
+Use Firebase Cloud Messaging and secure server-side processing where required.
+
+Never expose private FCM server credentials in Android source code.
+
+Do not claim background notification functionality without implementing it.
+
+3.10 Chat Security
+
+Inspect and implement appropriate Firestore Security Rules and Firebase Storage Rules.
+
+Requirements:
+
+- Authenticated users only.
+- Only authorized participants can read conversations.
+- Only authorized participants can read messages.
+- Only authorized participants can send messages.
+- Sender UID must match authenticated UID.
+- Validate message fields.
+- Validate message types.
+- Validate message sizes.
+- Validate document paths.
+- Protect conversation membership.
+- Prevent unauthorized participant additions.
+- Protect read status.
+- Protect unread counts.
+- Protect private image references.
+- Prevent access to unrelated conversations.
+
+Use trusted backend operations where appropriate for sensitive actions.
+
+Do not weaken existing security rules.
+
+3.11 Private Chat Testing
+
+Test the real chat system using two independent authenticated accounts on two different Android devices or supported independent test environments.
+
+Test:
+
+1. Farmer A opens Farmer B's profile.
+2. Farmer A clicks Message.
+3. Farmer A sends a text message.
+4. Farmer B receives the message in real time.
+5. Farmer B replies.
+6. Farmer A receives the reply in real time.
+7. Existing conversations open correctly.
+8. Conversation history persists after restart.
+9. Unread counts update correctly.
+10. Read status updates correctly.
+11. Duplicate conversations are prevented.
+12. Unauthorized conversation access is blocked.
+13. Network interruption is handled.
+14. Failed message retry works.
+15. Image messaging works where implemented.
+16. Notifications work where implemented and supported.
+17. Messaging works across different mobile devices.
+18. Separate authenticated accounts work correctly.
+19. Conversation search works where implemented.
+20. Conversation list updates correctly.
+
+Do not claim that real mobile-to-mobile messaging is functional until the actual implementation has been checked and the available tests have been completed.
+
+FINAL REQUIREMENT:
+
+AgriNova must have a genuine, secure and functional real-time private chat system allowing two farmers using two different Android mobile phones to send, receive and reply to messages.
+
+Do not replace this feature with dummy chat screens, simulated messages, static conversations or local-only messaging.
+
+---
+
+4. COMPLETE FEATURE ICON AND IMAGE REDESIGN
+
+The existing AgriNova application has oversized feature icons.
+
+Redesign all existing feature cards, shortcuts and feature images.
+
+4.1 Strict Icon and Image Requirements
+
+- Remove oversized feature icons.
+- Make feature images compact, professional and consistent.
+- Avoid huge circular icons.
+- Avoid oversized emoji icons.
+- Avoid random inconsistent icons.
+- Use relevant professional agricultural photographs or high-quality image assets.
+- Use unique and relevant imagery for every feature.
+- Display each feature name directly underneath its image.
+- Maintain consistent card dimensions.
+- Maintain consistent image dimensions.
+- Maintain consistent spacing.
+- Maintain consistent typography.
+- Maintain proper alignment.
+- Prevent text overflow.
+- Prevent overlapping cards.
+- Prevent image distortion.
+- Use appropriate image cropping.
+- Use subtle rounded corners.
+- Use professional subtle animations.
+- Make the layout responsive.
+- Ensure image loading is reliable.
+- Handle missing images gracefully.
+
+4.2 Image Size Guidance
+
+Use compact images approximately:
+
+- 64–88 dp on dashboard shortcuts.
+- 88–112 dp on larger feature category cards.
+
+Adapt sizes according to screen width and the existing architecture.
+
+Do not make images unnecessarily large.
+
+Do not force fixed sizes when a responsive layout would be better.
+
+4.3 Feature Card Structure
+
+Each feature card should look approximately like:
+
+[ SMALL, RELEVANT, PROFESSIONAL AGRICULTURAL IMAGE ]
+
+                Feature Name
+
+The image must be positioned above the feature name.
+
+Use professional and consistent card design.
+
+4.4 Feature Images
+
+Provide relevant images for every existing feature, including:
+
+- Weather.
+- Crop Guide.
+- Seeds.
+- Fertilizers.
+- AI Plant Doctor.
+- Mandi Prices.
+- Crop Tracker.
+- Farmer Community.
+- Farming Calendar.
+- Irrigation.
+- Machinery.
+- Agricultural News.
+- Finance.
+- Fruits.
+- Vegetables.
+- Flowers.
+- Agricultural Products.
+- Farming Planner.
+- Crop Management.
+- Photo Gallery.
+- Farming Quiz.
+- Labour Management.
+- Tank Mix Checker.
+- Private Chat.
+- Messages.
+- Followers.
+- Following.
+- Profile.
+
+Preserve all other existing features.
+
+Do not remove features simply to make the interface cleaner.
+
+4.5 Responsive Feature Grid
+
+Implement a professional responsive feature grid.
+
+Requirements:
+
+- Four columns when screen width allows.
+- Three columns on narrower screens where appropriate.
+- Responsive layout on different Android devices.
+- Proper spacing.
+- Equal card heights.
+- Compact images.
+- Feature names directly below images.
+- Consistent image aspect ratios.
+- Proper touch targets.
+- Natural scrolling.
+- No overlapping text.
+- No overflow.
+- No clipping.
+- No excessively large icons.
+
+Ensure the feature grid is easy to navigate.
+
+---
+
+5. COMPLETE HOME SCREEN REDESIGN
+
+Redesign the AgriNova home screen into a premium agricultural technology dashboard.
+
+Do not remove existing home screen functionality.
+
+Dashboard Requirements
+
+Include:
+
+- AgriNova logo.
+- Farmer profile.
+- Personalized greeting.
+- Notification access.
+- Weather summary.
+- Mandi price summary.
+- Agricultural news.
+- Farmer Community updates.
+- AI Plant Doctor shortcut.
+- Private Chat shortcut.
+- Unread messages indicator.
+- Compact feature grid.
+- Crop management overview.
+- Farming reminders.
+- Important farming alerts.
+- Relevant existing widgets.
+
+Design
+
+Use a professional agricultural color palette.
+
+Primary color:
+
+- Professional green.
+
+Supporting colors:
+
+- White.
+- Light green.
+- Dark green.
+- Neutral gray.
+- Subtle earthy tones.
+
+Use:
+
+- Modern card layouts.
+- Clean spacing.
+- Compact images.
+- Readable typography.
+- Responsive layouts.
+- Subtle shadows.
+- Professional transitions.
+- Accessible touch targets.
+- Proper navigation.
+
+Avoid excessively large decorative elements.
+
+The dashboard must look modern, professional, attractive and easy to use.
+
+---
+
+6. PRESERVE AND UPGRADE ALL EXISTING FEATURES
+
+Do not remove existing HTML application functionality.
+
+Inspect the entire existing application and preserve all existing features, datasets, calculations, business logic and navigation.
+
+Upgrade existing modules where appropriate, including:
+
+- Crop Guides.
+- Seed Information.
+- Fertilizers.
+- Agricultural Medicines.
+- Farming Equipment.
+- Fruits.
+- Vegetables.
+- Flowers.
+- Trees.
+- Weather Tools.
+- Mandi Prices.
+- Crop Tracker.
+- Agricultural Finance.
+- Labour Records.
+- Photo Gallery.
+- Farming Quiz.
+- Task Management.
+- Farming Planner.
+- Irrigation Reminders.
+- Tank Mix Checker.
+- AI Plant Doctor.
+- Agricultural Calculators.
+- Farming Utilities.
+- Farmer Community.
+- Private Chat.
+- Follow and Unfollow.
+- Farmer Profile.
+- Notifications.
+- Agricultural News.
+- Agricultural Products.
+- Machinery.
+
+Do not silently omit existing features.
+
+Do not replace existing working functions with placeholder screens.
+
+If a feature requires backend integration, implement it where possible.
+
+If a feature cannot be implemented because a required service, credential, API or permission is unavailable, explain the limitation.
+
+---
+
+7. FARMER AUTHENTICATION AND PROFILE SYSTEM
+
+Preserve and improve the existing account system.
+
+Implement or preserve:
+
+- Google Sign-In.
+- Email registration.
+- Email login.
+- Forgot password.
+- Logout.
+- Session persistence.
+- Profile editing.
+- Secure account deletion.
+- Unique Farmer ID.
+- Farmer profile photo.
+- Farmer profile information.
+- Secure account management.
+
+Every farmer must have a unique Farmer ID.
+
+Use Firebase Authentication UID internally.
+
+Do not use Google email addresses as public Farmer IDs.
+
+Protect private user information.
+
+Do not expose authentication tokens.
+
+Do not expose private account information.
+
+Handle authentication errors properly.
+
+Ensure the profile remains available after restarting the application.
+
+---
+
+8. FARMER COMMUNITY
+
+Preserve and upgrade the Farmer Community system.
+
+Implement or preserve:
+
+- Farmer profiles.
+- Farmer search.
+- Farmer ID search.
+- Follow.
+- Unfollow.
+- Followers.
+- Following.
+- Farmer posts.
+- Likes.
+- Comments.
+- Photo uploads.
+- Private messaging.
+- Chat shortcut.
+- Blocking.
+- Reporting.
+- Profile navigation.
+
+Ensure every implemented action is functional.
+
+Ensure farmer search works reliably.
+
+Ensure users can open another farmer's profile and perform authorized actions.
+
+Ensure Community navigation works correctly.
+
+Do not create fake community data to make the interface appear functional.
+
+---
+
+9. COMPLETE PRIVATE CHAT INTEGRATION
+
+The full real-time messaging requirements in Section 3 must be implemented.
+
+Additionally, integrate the chat system with:
+
+- Farmer profiles.
+- Community.
+- Dashboard.
+- Notifications.
+- Farmer search.
+- Conversation list.
+- Unread message counts.
+- Authentication.
+- Firebase Security Rules.
+- Firebase Storage where image messaging is supported.
+
+The Message button must open the actual conversation.
+
+The Chat shortcut must open the actual conversation list.
+
+The application must support communication between two different authenticated farmers using two different mobile devices.
+
+Do not treat the chat system as a visual-only feature.
+
+---
+
+10. NOTIFICATIONS
+
+Implement Firebase Cloud Messaging where the existing project and environment support it.
+
+Notifications should support:
+
+- New followers.
+- New messages.
+- Comments.
+- Likes.
+- Weather alerts.
+- Farming reminders.
+- Agricultural news.
+- Relevant application alerts.
+
+Requirements:
+
+- Android notification permissions.
+- Foreground notification handling.
+- Background notification handling where supported.
+- Notification tap navigation.
+- Correct conversation navigation for message notifications.
+- Unread counts.
+- Secure notification processing.
+- Proper notification channels where applicable.
+
+Do not claim background notification functionality without implementing it.
+
+Do not expose server credentials in the Android client.
+
+Do not send unnecessary duplicate notifications.
+
+---
+
+11. AI PLANT DOCTOR
+
+Preserve and improve the existing AI Plant Doctor.
+
+Support:
+
+- Plant photograph analysis.
+- Crop disease information.
+- Crop health analysis.
+- Preventive recommendations.
+- Soil information.
+- Nutrient information.
+- Irrigation guidance.
+- Crop-specific information.
+- Gujarati.
+- Hindi.
+- English.
+
+Use secure server-side AI integration where required.
+
+Never expose private API keys in the Android application source code.
+
+Handle AI service failures.
+
+Explain uncertainty in AI predictions.
+
+Do not present uncertain AI diagnoses as confirmed facts.
+
+Provide responsible agricultural recommendations.
+
+Preserve the existing AI Plant Doctor interface and functionality where practical while upgrading it professionally.
+
+---
+
+12. AGRICULTURAL DATABASE – 400+ CROPS WHERE EXISTING DATA SUPPORTS IT
+
+Preserve and improve the agricultural database for 400+ crops and varieties where the existing data supports it.
+
+Include categories such as:
+
+- Grains.
+- Pulses.
+- Oilseeds.
+- Fruits.
+- Vegetables.
+- Flowers.
+- Trees.
+- Commercial crops.
+- Medicinal plants.
+- Other existing crop categories.
+
+Provide agricultural information where reliable data is available:
+
+- Crop requirements.
+- Climate.
+- Soil.
+- Sowing.
+- Irrigation.
+- Fertilizer.
+- Pest management.
+- Disease management.
+- Harvesting.
+- Storage.
+- Crop varieties.
+- Seasonal information.
+
+Do not fabricate agricultural facts.
+
+Do not delete the existing crop database.
+
+Preserve existing datasets.
+
+Improve search, categorization, navigation and display.
+
+---
+
+13. AGRICULTURAL PRODUCTS AND MACHINERY
+
+Preserve and improve the agricultural product and machinery modules.
+
+Include existing categories where available:
+
+- Seeds.
+- Fertilizers.
+- Crop protection products.
+- Tractors.
+- Irrigation equipment.
+- Sprayers.
+- Harvesting machinery.
+- Agricultural tools.
+- Storage equipment.
+- Farming accessories.
+
+Use professional product imagery.
+
+Provide reliable specifications.
+
+Do not invent live prices, stock availability or product information.
+
+Where live information is unavailable, clearly display that it is not live.
+
+---
+
+14. LIVE WEATHER
+
+Implement or repair a reliable weather integration.
+
+Display:
+
+- Temperature.
+- Humidity.
+- Rainfall.
+- Wind.
+- Weather conditions.
+- Forecast.
+- Location.
+- Agricultural weather alerts.
+
+Requirements:
+
+- Reliable data source.
+- Appropriate API integration.
+- Location permissions where required.
+- Manual location selection where appropriate.
+- Data update timestamps.
+- Loading state.
+- Error state.
+- Network failure handling.
+- Weather alerts where supported.
+
+Never fabricate live weather data.
+
+Display actual data update times.
+
+---
+
+15. LIVE MANDI PRICES
+
+Preserve and improve the Mandi Prices module.
+
+Support:
+
+- State selection.
+- District selection.
+- Mandi selection.
+- Crop selection.
+- Minimum price.
+- Maximum price.
+- Modal price.
+- Market history.
+- Market trends.
+- Relevant existing price data.
+
+Use reliable agricultural market data sources where available.
+
+Display:
+
+- Data source.
+- Data freshness.
+- Actual update date.
+- Appropriate market details.
+
+Do not invent live prices.
+
+If live data is unavailable, clearly indicate the limitation.
+
+---
+
+16. LIVE AGRICULTURAL NEWS
+
+Preserve and improve Agricultural News.
+
+Support:
+
+- Gujarati.
+- Hindi.
+- English.
+
+Requirements:
+
+- Reliable agricultural news sources.
+- Publication dates.
+- Source information.
+- News categories.
+- News search where appropriate.
+- Responsive news cards.
+- Appropriate navigation.
+- Data freshness.
+
+Do not fabricate news articles.
+
+Display publication dates and sources.
+
+---
+
+17. MULTILINGUAL SUPPORT
+
+Preserve and improve multilingual functionality.
+
+Supported languages:
+
+- English.
+- Hindi.
+- Gujarati.
+
+Translate the existing application interface and implemented features.
+
+Include:
+
+- Navigation.
+- Feature names.
+- Buttons.
+- Settings.
+- Notifications.
+- Error messages.
+- Chat interface.
+- Message status.
+- Farmer Community.
+- Agricultural information.
+- Dashboard.
+- Weather.
+- Mandi Prices.
+- Agricultural News.
+- Profile.
+- Follow and Unfollow.
+- Chat.
+- Authentication.
+- Farming tools.
+
+Remember the selected language.
+
+Ensure the selected language remains after restarting the application.
+
+Do not mix untranslated text unnecessarily.
+
+Handle text overflow in all three languages.
+
+---
+
+18. FIREBASE DATABASE AND BACKEND
+
+Preserve the existing Firebase configuration where possible.
+
+Use existing Firebase services where appropriate:
+
+- Firebase Authentication.
+- Cloud Firestore.
+- Firebase Storage.
+- Firebase Cloud Messaging.
+- Cloud Functions where necessary.
+
+Inspect the existing database structure before changing it.
+
+Do not automatically create another Firebase project.
+
+Do not delete existing data.
+
+Do not unnecessarily migrate the database.
+
+Implement secure Firestore Security Rules matching the actual application.
+
+Implement secure Firebase Storage Rules.
+
+Use authenticated and authorized access.
+
+Protect:
+
+- Farmer profiles.
+- Follow relationships.
+- Follower counts.
+- Following counts.
+- Community posts.
+- Comments.
+- Likes.
+- Private conversations.
+- Private messages.
+- Chat images.
+- Notifications.
+- Private user data.
+
+Use backend operations for sensitive actions where appropriate.
+
+Never expose private API keys, service account credentials or server secrets in client source code.
+
+---
+
+19. COMPLETE ANDROID APPLICATION UPDATE
+
+I want the updated AgriNova application to be deliverable as an installable Android APK.
+
+Inspect the existing Android project and determine the supported build method.
+
+If the existing project supports Android builds, update the existing build configuration.
+
+Do not create an unrelated duplicate Android project.
+
+If a native Android project is required, preserve the existing features and implement a complete Android project compatible with the existing architecture and available resources.
+
+Android Requirements
+
+- AgriNova application name.
+- Professional launcher icon.
+- Adaptive Android icon.
+- Professional splash screen.
+- Correct application ID.
+- Android permissions.
+- Firebase configuration.
+- Proper build configuration.
+- Complete source code.
+- No missing resources.
+- No unnecessary duplicate activities.
+- No broken navigation.
+- No compilation errors.
+- Appropriate Android compatibility.
+- Proper keyboard handling.
+- Proper notification permissions.
+- Correct Android lifecycle handling.
+- Responsive mobile UI.
+
+If the existing architecture uses WebView or HTML, preserve it where practical and improve the Android integration.
+
+Do not remove existing functionality during Android integration.
+
+---
+
+20. COMPLETE SOURCE FILE DELIVERY
+
+I do not want only a preview.
+
+I do not want only partial code snippets.
+
+I want the complete updated project files wherever the environment supports file generation.
+
+Deliver:
+
+1. Complete updated HTML source where applicable.
+2. Complete JavaScript files.
+3. Complete CSS files.
+4. Complete image and asset files.
+5. Complete Android source code where applicable.
+6. Complete Kotlin or Java files.
+7. Complete Gradle configuration.
+8. Android Manifest.
+9. Firebase configuration instructions.
+10. Firestore Security Rules.
+11. Firebase Storage Rules.
+12. Backend source code where applicable.
+13. Cloud Functions source code where applicable.
+14. Database structure documentation.
+15. Complete project ZIP.
+16. Actual installable APK if a real build succeeds.
+
+Keep the project organized and maintainable.
+
+Do not provide only fragments of files when complete files are required.
+
+Do not invent download links.
+
+Do not claim files have been created unless they actually exist.
+
+---
+
+21. TESTING AND VERIFICATION
+
+Test the complete application wherever the available environment supports testing.
+
+Do not skip testing.
+
+Authentication Testing
+
+Test:
+
+- Login.
+- Registration.
+- Google Sign-In where supported.
+- Forgot password.
+- Logout.
+- Session persistence.
+- Profile.
+- Farmer ID.
+- Profile editing.
+
+Farmer Community Testing
+
+Test:
+
+- Farmer search.
+- Farmer ID search.
+- Profile opening.
+- Follow.
+- Unfollow.
+- Followers.
+- Following.
+- Posts.
+- Comments.
+- Likes.
+- Blocking.
+- Reporting where implemented.
+
+Private Chat Testing
+
+Test:
+
+- Message button.
+- Chat shortcut.
+- Conversation creation.
+- Duplicate conversation prevention.
+- Real-time message sending.
+- Real-time message receiving.
+- Reply.
+- Message history.
+- Unread count.
+- Read status.
+- Chat image sharing where implemented.
+- Notification handling where implemented.
+- Network interruption.
+- Failed message retry.
+- Unauthorized access.
+- Two different mobile devices.
+- Two independent authenticated accounts.
+
+Agricultural Module Testing
+
+Test:
+
+- Crop Guides.
+- Seeds.
+- Fertilizers.
+- Agricultural Medicines.
+- Farming Equipment.
+- Fruits.
+- Vegetables.
+- Flowers.
+- Trees.
+- Weather.
+- Mandi Prices.
+- Crop Tracker.
+- Finance.
+- Labour Records.
+- Photo Gallery.
+- Farming Quiz.
+- Task Management.
+- Farming Planner.
+- Irrigation Reminders.
+- Tank Mix Checker.
+- AI Plant Doctor.
+- Agricultural Calculators.
+- Farming Utilities.
+
+UI Testing
+
+Test:
+
+- Home screen.
+- Feature grid.
+- Feature image sizes.
+- Feature labels.
+- Card dimensions.
+- Navigation.
+- Scrolling.
+- Responsive layouts.
+- Keyboard handling.
+- Chat UI.
+- Profile UI.
+- Notification UI.
+- Language switching.
+- Text overflow.
+- Image loading.
+- Loading states.
+- Error states.
+- Touch targets.
+
+Android Testing
+
+Test where the environment supports it:
+
+- Android build.
+- Compilation.
+- APK generation.
+- Android permissions.
+- Firebase configuration.
+- Application startup.
+- Navigation.
+- Login.
+- Chat.
+- Notifications.
+- APK installation where available.
+
+Fix discovered errors.
+
+Do not claim tests were completed if they were not actually run.
+
+Clearly report which tests were completed and which remain unverified.
+
+---
+
+22. EXECUTION RULES
+
+Work directly on the existing AgriNova application.
+
+Do not create a basic demo.
+
+Do not create unnecessary duplicate projects.
+
+Do not remove existing features.
+
+Do not replace working functionality with dummy screens.
+
+Do not hide existing errors.
+
+Do not weaken Firebase security.
+
+Do not use fake live data.
+
+Do not create a new Firebase project unless technically unavoidable and explained.
+
+Do not stop after redesigning the home screen.
+
+Do not stop after fixing only the Follow button.
+
+Do not stop after creating the Chat UI.
+
+Do not stop after creating the Android project without attempting a real supported build.
+
+Do not claim functionality is working without appropriate verification.
+
+Inspect the existing files first.
+
+Preserve existing functionality.
+
+Fix the actual errors.
+
+Upgrade the complete application systematically.
+
+---
+
+23. FINAL PRIORITY ORDER
+
+Execute the work in this order:
+
+1. Inspect the complete existing AgriNova project.
+2. Identify the actual Follow/Unfollow PERMISSION_DENIED root cause.
+3. Repair the Follow/Unfollow implementation.
+4. Repair and secure the actual Firestore Security Rules.
+5. Implement and verify real-time private chat between two different Android mobile devices using separate authenticated farmer accounts.
+6. Implement proper chat notifications where supported.
+7. Redesign oversized feature icons into compact professional photo-based cards.
+8. Place every feature name directly below its image.
+9. Preserve every existing feature.
+10. Redesign the complete dashboard professionally.
+11. Upgrade Farmer Community.
+12. Upgrade authentication and farmer profiles.
+13. Upgrade all existing agricultural modules.
+14. Improve weather, Mandi Prices and Agricultural News integrations where supported.
+15. Maintain Firebase security.
+16. Improve multilingual functionality.
+17. Update the complete Android project.
+18. Run available tests.
+19. Build the actual APK where supported.
+20. Generate the complete updated source files.
+21. Generate the complete project ZIP.
+22. Provide a clear report of completed work, tested functionality and remaining limitations.
+
+---
+
+24. FINAL EXPECTED RESULT
+
+The final AgriNova application must be a complete, professional, secure, responsive and functional agricultural application based on the existing project.
+
+It must include:
+
+- A repaired Follow and Unfollow system.
+- Secure Firestore Security Rules.
+- Real-time private chat between two different Android mobile devices.
+- Separate authenticated farmer accounts.
+- Real message sending and receiving.
+- Chat history.
+- Unread messages.
+- Read status where implemented.
+- Secure chat.
+- Message notifications where implemented.
+- Professional farmer profiles.
+- Farmer Community.
+- Compact photo-based feature cards.
+- Feature names directly below images.
+- Professional home screen.
+- Existing agricultural features preserved.
+- Multilingual functionality.
+- Firebase integration.
+- Complete updated source files.
+- Complete project ZIP.
+- A real installable APK where the available environment supports an actual successful build.
+
+The existing application must remain the foundation of this update.
+
+Do not create a demo.
+
+Do not fake functionality.
+
+Do not hide errors.
+
+Do not weaken security.
+
+Do not claim unverified functionality.
+
+START NOW BY INSPECTING THE EXISTING AGRINOVA PROJECT, IDENTIFYING THE ROOT CAUSE OF THE FOLLOW ERROR AND REVIEWING THE EXISTING CHAT IMPLEMENTATION BEFORE MAKING CHANGES.
+
+THEN IMPLEMENT THE COMPLETE UPDATE SYSTEMATICALLY, PRESERVING THE EXISTING APPLICATION AND ITS WORKING FEATURES.

@@ -1,0 +1,221 @@
+{
+  "entities": {
+    "FarmerPublicProfile": {
+      "title": "FarmerPublicProfile",
+      "description": "Public farmer identity and discovery profile with zero PII",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the profile owner" },
+        "farmerId": { "type": "string", "description": "Unique AgriNova Farmer ID (e.g. AGRI-100001)" },
+        "displayName": { "type": "string", "description": "Farmer display name" },
+        "username": { "type": "string", "description": "Farmer handle" },
+        "village": { "type": "string", "description": "Public village or empty if hidden" },
+        "district": { "type": "string", "description": "Public district or empty if hidden" },
+        "state": { "type": "string", "description": "State" },
+        "country": { "type": "string", "description": "Country" },
+        "farmingInterests": { "type": "string", "description": "Farming interests" },
+        "cropsCultivated": { "type": "string", "description": "Crops cultivated or empty if hidden" },
+        "experienceYears": { "type": "string", "description": "Experience in years or empty if hidden" },
+        "bio": { "type": "string", "description": "Short biography" },
+        "followersCount": { "type": "integer", "description": "Follower count" },
+        "followingCount": { "type": "integer", "description": "Following count" },
+        "postsCount": { "type": "integer", "description": "Published post count" },
+        "avatarData": { "type": "string", "description": "Optional base64 JPEG profile photo thumbnail" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": [
+        "userId", "farmerId", "displayName", "username", "village", "district", "state", "country",
+        "farmingInterests", "cropsCultivated", "experienceYears", "bio",
+        "followersCount", "followingCount", "postsCount", "createdAt", "updatedAt"
+      ]
+    },
+    "FollowRelation": {
+      "title": "FollowRelation",
+      "description": "Directed follow relationship keyed by followerUid_targetUid",
+      "type": "object",
+      "properties": {
+        "followerUid": { "type": "string" },
+        "targetUid": { "type": "string" },
+        "followerName": { "type": "string" },
+        "followerFarmerId": { "type": "string" },
+        "targetName": { "type": "string" },
+        "targetFarmerId": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED"], "description": "Approval state of follow request" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["followerUid", "targetUid", "followerName", "followerFarmerId", "targetName", "targetFarmerId", "status", "createdAt"]
+    },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "Public agricultural community feed post with optional compressed photo",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string" },
+        "farmerId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "district": { "type": "string" },
+        "state": { "type": "string" },
+        "category": { "type": "string", "enum": ["CROP_UPDATE", "FLOWER_FRUIT", "HARVEST", "QUESTION", "MARKET", "TIP"] },
+        "content": { "type": "string" },
+        "mediaData": { "type": "string", "description": "Optional base64 JPEG crop or field photo attached to the post" },
+        "likesCount": { "type": "integer" },
+        "commentsCount": { "type": "integer" },
+        "reportCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorUid", "farmerId", "authorName", "district", "state", "category", "content", "likesCount", "commentsCount", "reportCount", "createdAt", "updatedAt"]
+    },
+    "PostLike": {
+      "title": "PostLike",
+      "description": "Per-user like marker on a community post",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "createdAt"]
+    },
+    "PostComment": {
+      "title": "PostComment",
+      "description": "Comment on a community post",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string" },
+        "farmerId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "commentText": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorUid", "farmerId", "authorName", "commentText", "createdAt"]
+    },
+    "PrivateFarmerData": {
+      "title": "PrivateFarmerData",
+      "description": "Owner-only private farmer metadata and cloud farm backup",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "farmerId": { "type": "string" },
+        "name": { "type": "string" },
+        "village": { "type": "string" },
+        "taluka": { "type": "string" },
+        "district": { "type": "string" },
+        "state": { "type": "string" },
+        "bigha": { "type": "number" },
+        "mobile": { "type": "string" },
+        "bloodGroup": { "type": "string" },
+        "points": { "type": "integer" },
+        "showVillagePublic": { "type": "boolean" },
+        "showDistrictPublic": { "type": "boolean" },
+        "showCropsPublic": { "type": "boolean" },
+        "showExperiencePublic": { "type": "boolean" },
+        "backupJson": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "farmerId", "name", "createdAt", "updatedAt"]
+    },
+    "UserNotification": {
+      "title": "UserNotification",
+      "description": "User notification document (e.g. new follower or chat alert)",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["NEW_FOLLOWER", "FOLLOW_REQUEST", "FOLLOW_ACCEPTED", "CHAT", "COMMUNITY", "FARM"] },
+        "fromUid": { "type": "string" },
+        "fromFarmerId": { "type": "string" },
+        "fromName": { "type": "string" },
+        "message": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "fromUid", "fromFarmerId", "fromName", "message", "read", "createdAt"]
+    },
+    "PrivateConversation": {
+      "title": "PrivateConversation",
+      "description": "1-to-1 private conversation between two authenticated farmers keyed deterministically as smallerUid_largerUid",
+      "type": "object",
+      "properties": {
+        "user1Uid": { "type": "string" },
+        "user2Uid": { "type": "string" },
+        "participantUids": { "type": "array", "items": { "type": "string" } },
+        "user1Name": { "type": "string" },
+        "user1FarmerId": { "type": "string" },
+        "user2Name": { "type": "string" },
+        "user2FarmerId": { "type": "string" },
+        "lastMessageText": { "type": "string" },
+        "lastMessageSenderUid": { "type": "string" },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "user1UnreadCount": { "type": "integer" },
+        "user2UnreadCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "user1Uid", "user2Uid", "participantUids",
+        "user1Name", "user1FarmerId", "user2Name", "user2FarmerId",
+        "lastMessageText", "lastMessageSenderUid", "lastMessageAt",
+        "user1UnreadCount", "user2UnreadCount", "createdAt", "updatedAt"
+      ]
+    },
+    "PrivateChatMessage": {
+      "title": "PrivateChatMessage",
+      "description": "Private chat message in a 1-to-1 farmer conversation",
+      "type": "object",
+      "properties": {
+        "conversationId": { "type": "string" },
+        "participantUids": { "type": "array", "items": { "type": "string" } },
+        "senderUid": { "type": "string" },
+        "receiverUid": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderFarmerId": { "type": "string" },
+        "text": { "type": "string" },
+        "mediaData": { "type": "string" },
+        "status": { "type": "string", "enum": ["SENT", "READ"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "conversationId", "participantUids", "senderUid", "receiverUid",
+        "senderName", "senderFarmerId", "text", "status", "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/farmer_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/FarmerPublicProfile" },
+      "description": "Public farmer identity profiles for farmer discovery and social graph"
+    },
+    "/follows/{followId}": {
+      "schema": { "$ref": "#/entities/FollowRelation" },
+      "description": "Follow relationships between farmers"
+    },
+    "/community_posts/{postId}": {
+      "schema": { "$ref": "#/entities/CommunityPost" },
+      "description": "Community feed posts"
+    },
+    "/community_posts/{postId}/likes/{userId}": {
+      "schema": { "$ref": "#/entities/PostLike" },
+      "description": "Likes subcollection per post"
+    },
+    "/community_posts/{postId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/PostComment" },
+      "description": "Comments subcollection per post"
+    },
+    "/conversations/{convId}": {
+      "schema": { "$ref": "#/entities/PrivateConversation" },
+      "description": "Private 1-to-1 conversation metadata and unread counts"
+    },
+    "/conversations/{convId}/messages/{msgId}": {
+      "schema": { "$ref": "#/entities/PrivateChatMessage" },
+      "description": "Messages belonging to a 1-to-1 conversation"
+    },
+    "/users/{userId}/private_profile/{docId}": {
+      "schema": { "$ref": "#/entities/PrivateFarmerData" },
+      "description": "Owner-only PII and farm backup snapshot"
+    },
+    "/users/{userId}/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/UserNotification" },
+      "description": "Per-user notifications including follower and chat alerts"
+    }
+  }
+}
