@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.agrinova.k8m4px"
     minSdk = 24
     targetSdk = 36
-    versionCode = 4
-    versionName = "1.0.4"
+    versionCode = 5
+    versionName = "1.0.5"
 
     val ghRepo = System.getenv("GITHUB_REPOSITORY")?.trim().orEmpty()
       .ifBlank { "SKFutureTech/Agrinova-" }

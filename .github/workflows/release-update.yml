@@ -62,13 +62,11 @@ jobs:
               tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore
               echo "Decoded debug.keystore from debug.keystore.base64 in repo."
             else
-              echo "Generating fallback CI debug.keystore..."
-              keytool -genkeypair -v -keystore debug.keystore \
-                -storepass android -alias androiddebugkey -keypass android \
-                -keyalg RSA -keysize 2048 -validity 10000 \
-                -dname "CN=Android Debug,O=Android,C=US"
+              echo "::error::debug.keystore.base64 missing! Generating a new keystore causes 'App not installed' on updates. Add DEBUG_KEYSTORE_BASE64 secret (copy contents of debug.keystore.base64) or upload debug.keystore.base64 to GitHub."
+              exit 1
             fi
           fi
+          keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1|SHA256" || true
 
       - name: Verify or restore app/google-services.json
         env:
