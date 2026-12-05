@@ -1,16 +1,21 @@
 name: Build & Publish AgriNova Self-Update APK
 
 on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
   workflow_dispatch:
     inputs:
       version_code:
-        description: "New numeric versionCode (must be higher than previous release, e.g. 2)"
+        description: "New numeric versionCode (must be higher than previous release, e.g. 4)"
         required: true
-        default: "2"
+        default: "4"
       version_name:
-        description: "Version name (e.g. 1.0.2)"
+        description: "Version name (e.g. 1.0.4)"
         required: true
-        default: "1.0.2"
+        default: "1.0.4"
       release_notes:
         description: "Release notes shown to users in the Update Dialog"
         required: true
@@ -20,15 +25,17 @@ on:
         required: true
         type: boolean
         default: false
-  push:
-    tags:
-      - "v*"
 
 permissions:
   contents: write
 
+concurrency:
+  group: agrinova-release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   release-apk:
+    if: ${{ !contains(github.event.head_commit.message, '[skip ci]') }}
     runs-on: ubuntu-latest
 
     steps:
@@ -68,59 +75,103 @@ jobs:
           GS_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
           GS_JSON_RAW: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          if [ ! -f app/google-services.json ]; then
-            if [ -n "$GS_JSON_B64" ]; then
-              printf '%s' "$GS_JSON_B64" | tr -d '\r\n ' | base64 -d > app/google-services.json
-              echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON_B64 secret."
-            elif [ -n "$GS_JSON_RAW" ]; then
-              printf '%s\n' "$GS_JSON_RAW" > app/google-services.json
-              echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON secret."
-            else
-              echo "::error::app/google-services.json missing! GitHub push stripped it: copy app/google-services.json from AI Studio and create app/google-services.json on GitHub (or add GOOGLE_SERVICES_JSON secret)."
-              exit 1
-            fi
-          fi
+          python3 - << 'PYEOF'
+          import base64, json, os, sys
+
+          target = "app/google-services.json"
+          if os.path.exists(target) and os.path.getsize(target) > 10:
+              raw = open(target, "r", encoding="utf-8").read().strip()
+          elif os.environ.get("GS_JSON_B64", "").strip():
+              b64 = "".join(os.environ["GS_JSON_B64"].split())
+              raw = base64.b64decode(b64).decode("utf-8").strip()
+          elif os.environ.get("GS_JSON_RAW", "").strip():
+              raw = os.environ["GS_JSON_RAW"].strip()
+          else:
+              print("::error::app/google-services.json missing! Add GitHub Secret GOOGLE_SERVICES_JSON (paste app/google-services.json) under Settings -> Secrets and variables -> Actions.")
+              sys.exit(1)
+
+          try:
+              parsed = json.loads(raw)
+          except Exception as e:
+              print(f"::error::app/google-services.json is not valid JSON: {e}")
+              sys.exit(1)
+
+          os.makedirs("app", exist_ok=True)
+          with open(target, "w", encoding="utf-8") as f:
+              json.dump(parsed, f, indent=2)
+              f.write("\n")
+          print("Verified valid app/google-services.json.")
+          PYEOF
 
       - name: Resolve release metadata & bump version in app/build.gradle.kts
         id: meta
         env:
+          GH_TOKEN: ${{ github.token }}
           INPUT_CODE: ${{ github.event.inputs.version_code }}
           INPUT_NAME: ${{ github.event.inputs.version_name }}
           INPUT_NOTES: ${{ github.event.inputs.release_notes }}
           INPUT_FORCE: ${{ github.event.inputs.force_update }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            V_CODE="$INPUT_CODE"
-            V_NAME="$INPUT_NAME"
-            NOTES="$INPUT_NOTES"
-            FORCE="$INPUT_FORCE"
-          else
-            TAG_NAME="${GITHUB_REF_NAME#v}"
-            V_NAME="$TAG_NAME"
-            V_CODE=$(grep -oP 'versionCode\s*=\s*\K\d+' app/build.gradle.kts || echo "2")
-            NOTES="AgriNova release v${V_NAME}"
-            FORCE="false"
-          fi
+          python3 - << 'PYEOF'
+          import json, os, re, subprocess, sys
 
-          sed -i -E "s/versionCode\s*=\s*[0-9]+/versionCode = ${V_CODE}/" app/build.gradle.kts
-          sed -i -E "s/versionName\s*=\s*\"[^\"]+\"/versionName = \"${V_NAME}\"/" app/build.gradle.kts
+          event_name = os.environ.get("GITHUB_EVENT_NAME", "")
+          ref_name = os.environ.get("GITHUB_REF_NAME", "")
+          repo = os.environ.get("GITHUB_REPOSITORY", "SKFutureTech/Agrinova-")
+          gradle_path = "app/build.gradle.kts"
+          gradle_text = open(gradle_path, "r", encoding="utf-8").read()
 
-          echo "version_code=${V_CODE}" >> "$GITHUB_OUTPUT"
-          echo "version_name=${V_NAME}" >> "$GITHUB_OUTPUT"
-          echo "tag=v${V_NAME}" >> "$GITHUB_OUTPUT"
-          echo "force_update=${FORCE}" >> "$GITHUB_OUTPUT"
-          echo "apk_filename=AgriNova-v${V_NAME}.apk" >> "$GITHUB_OUTPUT"
+          cur_code_m = re.search(r"versionCode\s*=\s*(\d+)", gradle_text)
+          cur_name_m = re.search(r'versionName\s*=\s*"([^"]+)"', gradle_text)
+          cur_code = int(cur_code_m.group(1)) if cur_code_m else 3
+          cur_name = cur_name_m.group(1) if cur_name_m else "1.0.3"
 
-          python3 - "$V_CODE" "$V_NAME" "$GITHUB_REPOSITORY" "$NOTES" "$FORCE" << 'PYEOF'
-          import json, sys
-          v_code = int(sys.argv[1])
-          v_name = sys.argv[2]
-          repo = sys.argv[3]
-          notes = sys.argv[4]
-          force = sys.argv[5].lower() == "true"
+          def release_exists(tag_str):
+              res = subprocess.run(
+                  ["gh", "release", "view", tag_str],
+                  stdout=subprocess.DEVNULL,
+                  stderr=subprocess.DEVNULL,
+              )
+              return res.returncode == 0
+
+          def bump_semver(ver):
+              parts = ver.split(".")
+              if len(parts) == 3 and parts[2].isdigit():
+                  return f"{parts[0]}.{parts[1]}.{int(parts[2]) + 1}"
+              return f"{ver}.1"
+
+          if event_name == "workflow_dispatch":
+              v_code = int(os.environ.get("INPUT_CODE") or cur_code)
+              v_name = (os.environ.get("INPUT_NAME") or cur_name).strip()
+              notes = (os.environ.get("INPUT_NOTES") or f"AgriNova v{v_name}").strip()
+              force = os.environ.get("INPUT_FORCE", "false").lower() == "true"
+          elif ref_name.startswith("v") and os.environ.get("GITHUB_REF_TYPE") == "tag":
+              v_name = ref_name.lstrip("v")
+              v_code = cur_code
+              notes = f"AgriNova release v{v_name}"
+              force = False
+          else:
+              # Auto-release on push to main: use cur_name if its GitHub Release doesn't exist yet,
+              # otherwise automatically increment versionCode and patch versionName.
+              v_code = cur_code
+              v_name = cur_name
+              while release_exists(f"v{v_name}"):
+                  v_code += 1
+                  v_name = bump_semver(v_name)
+              commit_msg = subprocess.check_output(
+                  ["git", "log", "-1", "--pretty=%s"], text=True
+              ).strip()
+              notes = f"AgriNova v{v_name} — {commit_msg}"
+              force = False
+
+          new_gradle = re.sub(r"versionCode\s*=\s*\d+", f"versionCode = {v_code}", gradle_text, count=1)
+          new_gradle = re.sub(r'versionName\s*=\s*"[^"]+"', f'versionName = "{v_name}"', new_gradle, count=1)
+          with open(gradle_path, "w", encoding="utf-8") as f:
+              f.write(new_gradle)
+
           tag = f"v{v_name}"
           apk_name = f"AgriNova-{tag}.apk"
-          data = {
+          version_data = {
               "latestVersionCode": v_code,
               "latestVersionName": v_name,
               "apkUrl": f"https://github.com/{repo}/releases/download/{tag}/{apk_name}",
@@ -128,11 +179,21 @@ jobs:
               "forceUpdate": force,
           }
           with open("version.json", "w", encoding="utf-8") as f:
-              json.dump(data, f, indent=2)
+              json.dump(version_data, f, indent=2)
               f.write("\n")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"version_code={v_code}\n")
+              out.write(f"version_name={v_name}\n")
+              out.write(f"tag={tag}\n")
+              out.write(f"force_update={str(force).lower()}\n")
+              out.write(f"apk_filename={apk_name}\n")
+              out.write(f"notes_one_line={notes.splitlines()[0]}\n")
+
+          print(f"Resolved release: {tag} (code {v_code}) -> {apk_name}")
           PYEOF
 
-      - name: Setup Gradle & Build APK
+      - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.3.1"
@@ -144,16 +205,23 @@ jobs:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+          GRADLE_OPTS: "-Djava.awt.headless=true -Xmx4g"
         run: |
           if [ -n "$KEYSTORE_B64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > my-upload-key.jks
+            printf '%s' "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > my-upload-key.jks
             export KEYSTORE_PATH="${PWD}/my-upload-key.jks"
-            gradle :app:assembleRelease --no-daemon
+            gradle :app:assembleRelease --no-daemon --no-configuration-cache -Pkotlin.compiler.execution.strategy=daemon
             cp app/build/outputs/apk/release/app-release.apk "${{ steps.meta.outputs.apk_filename }}"
           else
-            gradle :app:assembleDebug --no-daemon
+            gradle :app:assembleDebug --no-daemon --no-configuration-cache -Pkotlin.compiler.execution.strategy=daemon
             cp app/build/outputs/apk/debug/app-debug.apk "${{ steps.meta.outputs.apk_filename }}"
           fi
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.meta.outputs.apk_filename }}
+          path: ${{ steps.meta.outputs.apk_filename }}
 
       - name: Commit updated version.json and Gradle version bump
         run: |
@@ -161,7 +229,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add version.json app/build.gradle.kts
           if ! git diff --cached --quiet; then
-            git commit -m "chore: release ${{ steps.meta.outputs.tag }} (${{ steps.meta.outputs.version_code }})"
+            git commit -m "chore: release ${{ steps.meta.outputs.tag }} (${{ steps.meta.outputs.version_code }}) [skip ci]"
             git pull --rebase origin main || true
             git push origin HEAD:main
           fi
@@ -172,10 +240,7 @@ jobs:
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
           APK="${{ steps.meta.outputs.apk_filename }}"
-          NOTES="${{ github.event.inputs.release_notes }}"
-          if [ -z "$NOTES" ]; then
-            NOTES="AgriNova ${TAG}"
-          fi
+          NOTES="${{ steps.meta.outputs.notes_one_line }}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
           else
