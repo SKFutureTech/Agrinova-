@@ -20,10 +20,10 @@ android {
     versionName = "1.0"
 
     val ghRepo = System.getenv("GITHUB_REPOSITORY")?.trim().orEmpty()
+      .ifBlank { "SKFutureTech/Agrinova-" }
     val resolvedUpdateUrl = System.getenv("UPDATE_VERSION_URL")?.trim().orEmpty()
       .ifBlank {
-        if (ghRepo.isNotBlank()) "https://raw.githubusercontent.com/$ghRepo/main/version.json"
-        else "https://raw.githubusercontent.com/YOUR_GITHUB_USERNAME/YOUR_REPO_NAME/main/version.json"
+        "https://raw.githubusercontent.com/$ghRepo/main/version.json"
       }
     buildConfigField("String", "UPDATE_VERSION_URL", "\"$resolvedUpdateUrl\"")
 

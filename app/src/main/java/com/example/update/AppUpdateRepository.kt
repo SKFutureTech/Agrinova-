@@ -53,6 +53,9 @@ class AppUpdateRepository(
                 .header("Accept", "application/json")
                 .build()
             httpClient.newCall(request).execute().use { response ->
+                if (response.code == 404) {
+                    error("HTTP 404: version.json not found. Make sure GitHub repo is Public and version.json exists on main branch.")
+                }
                 if (!response.isSuccessful) {
                     error("Server returned HTTP ${response.code}")
                 }
@@ -85,6 +88,9 @@ class AppUpdateRepository(
                 .build()
 
             httpClient.newCall(request).execute().use { response ->
+                if (response.code == 404) {
+                    error("HTTP 404: Release APK not found. Make sure your GitHub repo is Public and the Release asset is published.")
+                }
                 if (!response.isSuccessful) {
                     error("Download failed (HTTP ${response.code})")
                 }
