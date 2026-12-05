@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -539,8 +540,10 @@ fun MandiScreen(
     val context = LocalContext.current
     val state by liveVm.selectedMandiState.collectAsStateWithLifecycle()
     val crop by liveVm.selectedMandiCrop.collectAsStateWithLifecycle()
+    val allCropsMode by liveVm.allCropsInStateMode.collectAsStateWithLifecycle()
     val result by liveVm.mandiResult.collectAsStateWithLifecycle()
     val loading by liveVm.mandiLoading.collectAsStateWithLifecycle()
+    val lastUpdatedText by liveVm.mandiLastUpdatedText.collectAsStateWithLifecycle()
     val bulletins by liveVm.mandiBulletins.collectAsStateWithLifecycle()
     val bulletinsLoading by liveVm.mandiBulletinsLoading.collectAsStateWithLifecycle()
     val aiInsight by liveVm.mandiAiInsight.collectAsStateWithLifecycle()
@@ -549,13 +552,16 @@ fun MandiScreen(
     val mandiLogs by farmVm.mandiLogs.collectAsStateWithLifecycle()
 
     var marketFilter by remember { mutableStateOf("") }
+    var selectedDistrictFilter by remember { mutableStateOf<String?>(null) }
     var logCrop by remember { mutableStateOf("") }
     var logPriceText by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
-        if (result == null && !loading) {
-            liveVm.fetchMandiPrices()
-        }
+        liveVm.ensureInitialMandiLoad()
+    }
+
+    LaunchedEffect(state, crop, allCropsMode) {
+        selectedDistrictFilter = null
     }
 
     LazyColumn(
@@ -577,21 +583,87 @@ fun MandiScreen(
 
         item {
             SectionCard {
-                AppDropdownSelector(
-                    label = mainVm.l3("રાજ્ય", "राज्य", "State"),
-                    items = AppCatalogConstants.MANDI_STATES,
-                    selectedItem = state,
-                    itemLabel = { it },
-                    onSelect = { liveVm.setMandiSelection(it, crop) },
-                    testTag = "mandi_state_dropdown"
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = mainVm.l3(
+                            "🟢 લાઈવ Agmarknet APMC ભાવ",
+                            "🟢 लाइव Agmarknet APMC भाव",
+                            "🟢 Live Agmarknet APMC Feed"
+                        ),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    if (!lastUpdatedText.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Text(
+                                text = "⏱ $lastUpdatedText",
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                }
                 Spacer(modifier = Modifier.height(8.dp))
                 AppDropdownSelector(
-                    label = mainVm.l3("પાક પસંદ કરો", "फसल चुनें", "Select Crop"),
+                    label = mainVm.l3("રાજ્ય પસંદ કરો", "राज्य चुनें", "Select State"),
+                    items = AppCatalogConstants.MANDI_STATES,
+                    selectedItem = state,
+                    itemLabel = {
+                        if (it == "All India") mainVm.l3("સમગ્ર ભારત (All India)", "पूरा भारत (All India)", "All India") else it
+                    },
+                    onSelect = { liveVm.setMandiSelection(it, crop, allCropsMode) },
+                    testTag = "mandi_state_dropdown"
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = mainVm.l3("ઝડપી પાક પસંદગી", "त्वरित फसल चयन", "Quick Crop Filter"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                val quickCrops = remember {
+                    AppCatalogConstants.MANDI_CROP_OPTIONS.filter { c ->
+                        c.en in listOf("Cotton", "Groundnut", "Cumin", "Wheat", "Castor", "Onion", "Potato", "Tomato", "Soybean", "Gram")
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = allCropsMode,
+                        onClick = { liveVm.setAllCropsInStateMode(true) },
+                        label = {
+                            Text(mainVm.l3("🌾 બધા પાક", "🌾 सभी फसलें", "🌾 All Crops"))
+                        },
+                        modifier = Modifier.testTag("mandi_all_crops_chip")
+                    )
+                    quickCrops.forEach { qc ->
+                        FilterChip(
+                            selected = !allCropsMode && crop.en == qc.en,
+                            onClick = { liveVm.setMandiSelection(state, qc, allCrops = false) },
+                            label = { Text(qc.label(uiState.language)) }
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                AppDropdownSelector(
+                    label = mainVm.l3("અન્ય પાક પસંદ કરો (18+ પાક)", "अन्य फसल चुनें (18+ फसलें)", "Or Select Any Crop (18+)"),
                     items = AppCatalogConstants.MANDI_CROP_OPTIONS,
                     selectedItem = crop,
                     itemLabel = { it.label(uiState.language) },
-                    onSelect = { liveVm.setMandiSelection(state, it) },
+                    onSelect = { liveVm.setMandiSelection(state, it, allCrops = false) },
                     testTag = "mandi_crop_dropdown"
                 )
                 Spacer(modifier = Modifier.height(10.dp))
@@ -606,22 +678,41 @@ fun MandiScreen(
                     }
                     Text(
                         "📡 " + mainVm.l3(
-                            "લાઈવ મંડી ભાવ જુઓ (e-NAM)",
-                            "लाइव मंडी भाव देखें (e-NAM)",
-                            "Fetch Live Mandi Prices (No API Key)"
+                            "લાઈવ બજાર ભાવ રિફ્રેશ કરો",
+                            "लाइव मंडी भाव रिफ्रेश करें",
+                            "Fetch Live Mandi Prices"
                         )
                     )
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = mainVm.l3(
-                        "✅ કોઈ API Key વગર સીધો e-NAM લાઈવ ડેટા + દૈનિક મંડી સમાચાર + સરકારી MSP",
-                        "✅ बिना किसी API Key के सीधा e-NAM लाइव भाव + दैनिक मंडी समाचार + सरकारी MSP",
-                        "✅ Works with zero API key: Direct e-NAM trade feed + live mandi bulletins + Govt MSP."
+                        "✅ Agmarknet (data.gov.in) પરથી દૈનિક લાઈવ ભાવ + APMC રેન્જ + સરકારી MSP",
+                        "✅ Agmarknet (data.gov.in) से दैनिक लाइव भाव + APMC रेंज + सरकारी MSP",
+                        "✅ Daily live APMC rates from Agmarknet (data.gov.in) • Min–Max Range • Govt MSP"
                     ),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+
+        if (loading && result == null) {
+            item {
+                SectionCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            mainVm.l3(
+                                "$state ના લાઈવ બજાર ભાવ લોડ થઈ રહ્યા છે...",
+                                "$state के लाइव मंडी भाव लोड हो रहे हैं...",
+                                "Loading live Agmarknet rates for $state..."
+                            ),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
             }
         }
 
@@ -629,41 +720,59 @@ fun MandiScreen(
             is MandiFetchResult.Empty -> {
                 item {
                     SectionCard {
-                        Text("📭 ${mainVm.l3("આજે ${res.sourceLabel} પર આ રાજ્ય/પાકના સોદા નોંધાયા નથી. નીચે લાઈવ મંડી સમાચાર અને MSP જુઓ.", "आज ${res.sourceLabel} पर इस राज्य/फसल के सौदे नहीं मिले। नीचे लाइव मंडी समाचार और MSP देखें।", "No live e-NAM trades found for this state/crop today. Check Live Mandi Bulletins & Govt MSP below.")}")
+                        Text("📭 ${mainVm.l3("આજે ${res.sourceLabel} પર આ રાજ્ય/પાકના સોદા મળ્યા નથી. 'બધા પાક' ચિપ પસંદ કરો અથવા નીચે MSP અને બુલેટિન જુઓ.", "आज ${res.sourceLabel} पर इस राज्य/फसल के सौदे नहीं मिले। 'सभी फसलें' चुनें या नीचे MSP और बुलेटिन देखें।", "No live APMC trades found for this filter recently. Tap 'All Crops' above or check Live Bulletins & MSP below.")}")
                         Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedButton(
-                            onClick = { AndroidIntentHelpers.openExternalUrl(context, "https://enam.gov.in/web/dashboard/trade-data") },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                        ) { Text("🌐 ${mainVm.l3("સીધું e-NAM પોર્ટલ ખોલો", "सीधा e-NAM पोर्टल खोलें", "Open Official e-NAM Trade Portal")}") }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            Button(
+                                onClick = { liveVm.setAllCropsInStateMode(true) },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) { Text(mainVm.l3("🌾 બધા પાક જુઓ", "🌾 सभी फसलें देखें", "View All Crops")) }
+                            OutlinedButton(
+                                onClick = { AndroidIntentHelpers.openExternalUrl(context, "https://enam.gov.in/dashboard/trade-data") },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) { Text("🌐 e-NAM") }
+                        }
                     }
                 }
             }
             is MandiFetchResult.Error -> {
                 item {
-                    SectionCard(containerColor = MaterialTheme.colorScheme.secondaryContainer) {
-                        Text("ℹ️ ${res.message}", color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    SectionCard(containerColor = MaterialTheme.colorScheme.errorContainer) {
+                        Text("⚠️ ${res.message}", color = MaterialTheme.colorScheme.onErrorContainer)
                         if (res.showPortalHint) {
                             Spacer(modifier = Modifier.height(8.dp))
-                            OutlinedButton(
-                                onClick = { AndroidIntentHelpers.openExternalUrl(context, "https://enam.gov.in/web/dashboard/trade-data") },
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            ) { Text("🌐 ${mainVm.l3("e-NAM વેબસાઇટ પર ભાવ જુઓ", "e-NAM वेबसाइट पर भाव देखें", "Open e-NAM Trade Website")}") }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                Button(
+                                    onClick = { liveVm.fetchMandiPrices() },
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                ) { Text("🔄 ${mainVm.l3("ફરી પ્રયાસ કરો", "पुनः प्रयास करें", "Retry")}") }
+                                OutlinedButton(
+                                    onClick = { AndroidIntentHelpers.openExternalUrl(context, "https://enam.gov.in/dashboard/trade-data") },
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                ) { Text("🌐 e-NAM") }
+                            }
                         }
                     }
                 }
             }
             is MandiFetchResult.Success -> {
                 val allRecords = res.records
+                val districts = allRecords.map { it.district }.filter { it.isNotBlank() }.distinct().take(10)
+                val districtFiltered = if (selectedDistrictFilter == null) allRecords else allRecords.filter {
+                    it.district.equals(selectedDistrictFilter, ignoreCase = true)
+                }
                 val q = marketFilter.trim().lowercase(Locale.US)
-                val records = if (q.isBlank()) allRecords else allRecords.filter {
+                val records = if (q.isBlank()) districtFiltered else districtFiltered.filter {
                     it.market.lowercase(Locale.US).contains(q) ||
                         it.district.lowercase(Locale.US).contains(q) ||
-                        it.commodity.lowercase(Locale.US).contains(q)
+                        it.commodity.lowercase(Locale.US).contains(q) ||
+                        it.state.lowercase(Locale.US).contains(q)
                 }
                 val prices = records.map { it.modalPricePerQuintal }.filter { it > 0 }
                 val avg = if (prices.isNotEmpty()) prices.average() else 0.0
                 val top = records.maxByOrNull { it.modalPricePerQuintal }
-                val msp = crop.mspPerQuintal
+                val low = records.minByOrNull { it.modalPricePerQuintal }
+                val msp = if (allCropsMode) 0 else crop.mspPerQuintal
 
                 item {
                     OutlinedTextField(
@@ -677,59 +786,223 @@ fun MandiScreen(
                                 }
                             }
                         },
-                        label = { Text(mainVm.l3("APMC મંડી અથવા જિલ્લો શોધો", "APMC मंडी या जिला खोजें", "Filter by APMC market or district")) },
+                        label = { Text(mainVm.l3("APMC મંડી, જિલ્લો અથવા પાક શોધો", "APMC मंडी, जिला या फसल खोजें", "Filter by APMC market, district, or crop")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().testTag("mandi_apmc_search")
                     )
                 }
 
+                if (districts.size > 1) {
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(
+                                selected = selectedDistrictFilter == null,
+                                onClick = { selectedDistrictFilter = null },
+                                label = { Text(mainVm.l3("બધા જિલ્લા (${allRecords.size})", "सभी जिले (${allRecords.size})", "All (${allRecords.size})")) }
+                            )
+                            districts.forEach { dist ->
+                                FilterChip(
+                                    selected = selectedDistrictFilter == dist,
+                                    onClick = {
+                                        selectedDistrictFilter = if (selectedDistrictFilter == dist) null else dist
+                                    },
+                                    label = { Text(dist) }
+                                )
+                            }
+                        }
+                    }
+                }
+
                 item {
                     SectionCard(containerColor = MaterialTheme.colorScheme.primaryContainer) {
-                        Text("📡 ${res.sourceLabel} (${records.size} APMC)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "📡 ${res.sourceLabel}",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.surface
+                            ) {
+                                Text(
+                                    text = "${records.size} APMC",
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                        if (res.isCrossStateFallback) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = mainVm.l3(
+                                    "ℹ️ $state માં છેલ્લા 3 દિવસમાં ${crop.gu} ના સોદા નોંધાયા નથી, તેથી ભારતના અન્ય રાજ્યોના લાઈવ APMC ભાવ બતાવ્યા છે.",
+                                    "ℹ️ $state में पिछले 3 दिनों में ${crop.hi} के सौदे नहीं मिले, इसलिए अन्य राज्यों के लाइव APMC भाव दिखाए गए हैं।",
+                                    "ℹ️ No recent ${crop.en} trades reported in $state; showing live nationwide APMC rates."
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                        if (res.isCachedFallback) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "💾 " + mainVm.l3(
+                                    "નેટવર્ક ન હોવાથી છેલ્લા લાઈવ ભાવ બતાવેલા છે.",
+                                    "नेटवर्क न होने से अंतिम लाइव भाव दिखाए जा रहे हैं।",
+                                    "Showing recently fetched snapshot while offline."
+                                ),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            KpiPill(mainVm.l3("સરેરાશ/ક્વિન્ટલ", "औसत/क्विंटल", "Avg/Quintal"), "₹${LocalizationHelper.formatInr(avg)}", MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
-                            KpiPill("20kg (મણ)", "₹${LocalizationHelper.formatInr(FarmCalculators.per20KgFromQuintal(avg))}", MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
-                            KpiPill("1kg", "₹${String.format(Locale.US, "%.1f", FarmCalculators.perKgFromQuintal(avg))}", MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
+                            KpiPill(
+                                mainVm.l3("સરેરાશ/ક્વિન્ટલ", "औसत/क्विंटल", "Avg/Quintal"),
+                                "₹${LocalizationHelper.formatInr(avg)}",
+                                MaterialTheme.colorScheme.surface,
+                                MaterialTheme.colorScheme.onSurface,
+                                Modifier.weight(1f)
+                            )
+                            KpiPill(
+                                "20kg (મણ)",
+                                "₹${LocalizationHelper.formatInr(FarmCalculators.per20KgFromQuintal(avg))}",
+                                MaterialTheme.colorScheme.surface,
+                                MaterialTheme.colorScheme.onSurface,
+                                Modifier.weight(1f)
+                            )
+                            KpiPill(
+                                mainVm.l3("ઊંચો/ક્વિન્ટલ", "उच्च/क्विंटल", "Top Rate"),
+                                "₹${LocalizationHelper.formatInr(top?.modalPricePerQuintal ?: 0.0)}",
+                                MaterialTheme.colorScheme.surface,
+                                MaterialTheme.colorScheme.primary,
+                                Modifier.weight(1f)
+                            )
                         }
                         if (top != null) {
                             Spacer(modifier = Modifier.height(6.dp))
-                            Text("🏆 ${mainVm.l3("સૌથી ઊંચો", "सबसे ऊंचा", "Highest")}: ₹${LocalizationHelper.formatInr(top.modalPricePerQuintal)} (${top.market})")
+                            Text(
+                                text = "🏆 ${mainVm.l3("સૌથી ઊંચો", "सबसे ऊंचा", "Highest")}: ₹${LocalizationHelper.formatInr(top.modalPricePerQuintal)}/q (${top.commodity} • ${top.market})",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                        if (low != null && low.market != top?.market) {
+                            Text(
+                                text = "📉 ${mainVm.l3("ઓછો", "न्यूनतम", "Lowest")}: ₹${LocalizationHelper.formatInr(low.modalPricePerQuintal)}/q (${low.commodity} • ${low.market})",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
                         }
                         if (msp > 0) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            val diff = avg - msp
                             Text(
                                 text = "🏛️ MSP: ₹${LocalizationHelper.formatInr(msp)}/q (₹${LocalizationHelper.formatInr(msp * 0.2)}/20kg) — " +
-                                    if (avg >= msp) "✅ ${mainVm.l3("બજાર ભાવ MSP થી ઉપર", "बाजार भाव MSP से ऊपर", "Above MSP")}"
-                                    else "⚠️ ${mainVm.l3("બજાર ભાવ MSP થી નીચે", "बाजार भाव MSP से नीचे", "Below MSP")}",
-                                fontWeight = FontWeight.SemiBold
+                                    if (diff >= 0) "✅ ${mainVm.l3("MSP થી +₹${LocalizationHelper.formatInr(diff)} ઉપર", "MSP से +₹${LocalizationHelper.formatInr(diff)} ऊपर", "+₹${LocalizationHelper.formatInr(diff)} Above MSP")}"
+                                    else "⚠️ ${mainVm.l3("MSP થી ₹${LocalizationHelper.formatInr(-diff)} નીચે", "MSP से ₹${LocalizationHelper.formatInr(-diff)} नीचे", "₹${LocalizationHelper.formatInr(-diff)} Below MSP")}",
+                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (diff >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                             )
                         }
                     }
                 }
 
-                items(records) { r ->
+                items(records, key = { "${it.market}|${it.commodity}|${it.variety}|${it.arrivalDate}|${it.modalPricePerQuintal}" }) { r ->
                     SectionCard {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Top
+                        ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("🌾 ${r.commodity}${if (r.variety.isNotBlank() && r.variety != "Other") " (${r.variety})" else ""}", fontWeight = FontWeight.Bold)
-                                Text("🏪 ${r.market}${if (r.district.isNotBlank()) ", ${r.district}" else ""}", style = MaterialTheme.typography.bodySmall)
                                 Text(
-                                    text = "💰 ₹${LocalizationHelper.formatInr(r.modalPricePerQuintal)}/q | ₹${LocalizationHelper.formatInr(r.modalPricePer20Kg)}/20kg | ₹${String.format(Locale.US, "%.1f", r.modalPricePerKg)}/kg",
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary
+                                    text = "🌾 ${r.commodity}${if (r.variety.isNotBlank() && !r.variety.equals("Other", true)) " (${r.variety})" else ""}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
                                 )
-                                Text("Range: ₹${LocalizationHelper.formatInr(r.minPricePerQuintal)} – ₹${LocalizationHelper.formatInr(r.maxPricePerQuintal)} • ${r.arrivalDate}", style = MaterialTheme.typography.labelSmall)
+                                Text(
+                                    text = "🏪 ${r.market}${if (r.district.isNotBlank()) " • ${r.district}" else ""}${if (res.isCrossStateFallback || state == "All India") ", ${r.state}" else ""}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
-                            IconButton(
-                                onClick = {
-                                    farmVm.addMandiLog("${r.commodity} - ${r.market}", r.modalPricePerQuintal)
-                                    mainVm.showToast("💾 ${mainVm.l3("બજાર ભાવ નોંધમાં સાચવ્યું", "भाव नोट में सेव", "Saved to price log")}")
-                                },
-                                modifier = Modifier.size(48.dp)
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer
                             ) {
-                                Icon(Icons.Default.Save, contentDescription = "Save price")
+                                Text(
+                                    text = r.arrivalDate,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
                             }
                         }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "₹${LocalizationHelper.formatInr(r.modalPricePerQuintal)}/q",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = "₹${LocalizationHelper.formatInr(r.modalPricePer20Kg)} / 20kg (મણ)  •  ₹${String.format(Locale.US, "%.1f", r.modalPricePerKg)} / kg",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Row {
+                                IconButton(
+                                    onClick = {
+                                        val shareBody = "${r.commodity} (${r.market}, ${r.district}): " +
+                                            "Modal ₹${LocalizationHelper.formatInr(r.modalPricePerQuintal)}/q " +
+                                            "(₹${LocalizationHelper.formatInr(r.modalPricePer20Kg)}/20kg), " +
+                                            "Min ₹${LocalizationHelper.formatInr(r.minPricePerQuintal)} - Max ₹${LocalizationHelper.formatInr(r.maxPricePerQuintal)} " +
+                                            "on ${r.arrivalDate} • AgriNova"
+                                        AndroidIntentHelpers.shareText(context, "${r.commodity} Mandi Rate", shareBody)
+                                    },
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Icon(Icons.Default.Share, contentDescription = "Share rate")
+                                }
+                                IconButton(
+                                    onClick = {
+                                        farmVm.addMandiLog("${r.commodity} - ${r.market}", r.modalPricePerQuintal)
+                                        mainVm.showToast("💾 ${mainVm.l3("બજાર ભાવ નોંધમાં સાચવ્યું", "भाव नोट में सेव", "Saved to price log")}")
+                                    },
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Icon(Icons.Default.Save, contentDescription = "Save price")
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        MandiPriceRangeBar(
+                            minPrice = r.minPricePerQuintal,
+                            modalPrice = r.modalPricePerQuintal,
+                            maxPrice = r.maxPricePerQuintal
+                        )
                     }
                 }
             }
@@ -839,7 +1112,7 @@ fun MandiScreen(
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(
-                        onClick = { AndroidIntentHelpers.openExternalUrl(context, "https://enam.gov.in/web/dashboard/trade-data") },
+                        onClick = { AndroidIntentHelpers.openExternalUrl(context, "https://enam.gov.in/dashboard/trade-data") },
                         modifier = Modifier.weight(1f)
                     ) { Text("🌐 e-NAM") }
                     OutlinedButton(
@@ -924,6 +1197,51 @@ fun MandiScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun MandiPriceRangeBar(
+    minPrice: Double,
+    modalPrice: Double,
+    maxPrice: Double
+) {
+    val span = (maxPrice - minPrice).coerceAtLeast(1.0)
+    val modalFraction = if (maxPrice <= minPrice) 0.5f
+    else ((modalPrice - minPrice) / span).toFloat().coerceIn(0.05f, 0.95f)
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "Min ₹${LocalizationHelper.formatInr(minPrice)}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = "Max ₹${LocalizationHelper.formatInr(maxPrice)}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(modifier = Modifier.height(3.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(modalFraction)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(MaterialTheme.colorScheme.primary)
+            )
         }
     }
 }

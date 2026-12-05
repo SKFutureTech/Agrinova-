@@ -25,9 +25,12 @@ data class FarmerProfile(
     val lon: Double? = null,
     val placeLabel: String = "",
     val locationSource: String = "",
-    val cardIssuedDate: String = ""
+    val cardIssuedDate: String = "",
+    val role: String = "FARMER",
+    val officerSpecialty: String = ""
 ) {
     val acres: Double get() = if (bigha > 0) bigha * 0.4 else 0.4
+    val isOfficer: Boolean get() = role.equals("OFFICER", ignoreCase = true)
 }
 
 enum class PostCategory(val labelGu: String, val labelHi: String, val labelEn: String) {

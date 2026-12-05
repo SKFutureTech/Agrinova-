@@ -38,6 +38,8 @@ service cloud.firestore {
              data.followingCount is int && data.followingCount >= 0 &&
              data.postsCount is int && data.postsCount >= 0 &&
              (!('avatarData' in data) || (data.avatarData is string && data.avatarData.size() <= 80000)) &&
+             (!('role' in data) || data.role in ['FARMER', 'OFFICER']) &&
+             (!('officerSpecialty' in data) || (data.officerSpecialty is string && data.officerSpecialty.size() <= 120)) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -62,8 +64,16 @@ service cloud.firestore {
              isAcceptedFollowData(get(/databases/$(database)/documents/follows/$(followerUid + '_' + targetUid)).data);
     }
 
+    function isRegisteredOfficer(uid) {
+      return exists(/databases/$(database)/documents/farmer_profiles/$(uid)) &&
+             get(/databases/$(database)/documents/farmer_profiles/$(uid)).data.get('role', 'FARMER') == 'OFFICER';
+    }
+
     function canUsersChat(u1, u2) {
-      return isAcceptedFollowEdge(u1, u2) || isAcceptedFollowEdge(u2, u1);
+      return isAcceptedFollowEdge(u1, u2) ||
+             isAcceptedFollowEdge(u2, u1) ||
+             isRegisteredOfficer(u1) ||
+             isRegisteredOfficer(u2);
     }
 
     function isValidCommunityPost(data) {
@@ -101,6 +111,8 @@ service cloud.firestore {
              (!('bigha' in data) || (data.bigha is number && data.bigha >= 0)) &&
              (!('mobile' in data) || (data.mobile is string && data.mobile.size() <= 30)) &&
              (!('bloodGroup' in data) || (data.bloodGroup is string && data.bloodGroup.size() <= 12)) &&
+             (!('role' in data) || data.role in ['FARMER', 'OFFICER']) &&
+             (!('officerSpecialty' in data) || (data.officerSpecialty is string && data.officerSpecialty.size() <= 120)) &&
              (!('points' in data) || (data.points is int && data.points >= 0)) &&
              (!('showVillagePublic' in data) || data.showVillagePublic is bool) &&
              (!('showDistrictPublic' in data) || data.showDistrictPublic is bool) &&
@@ -178,6 +190,7 @@ service cloud.firestore {
                        incoming().keys().hasOnly([
                          'userId', 'farmerId', 'displayName', 'username', 'village', 'district', 'state', 'country',
                          'farmingInterests', 'cropsCultivated', 'experienceYears', 'bio',
+                         'role', 'officerSpecialty',
                          'followersCount', 'followingCount', 'postsCount', 'avatarData', 'createdAt', 'updatedAt'
                        ]) &&
                        incoming().followersCount == 0 &&
@@ -202,6 +215,7 @@ service cloud.firestore {
                            incoming().diff(existing()).affectedKeys().hasOnly([
                              'farmerId', 'displayName', 'username', 'village', 'district', 'state', 'country',
                              'farmingInterests', 'cropsCultivated', 'experienceYears', 'bio',
+                             'role', 'officerSpecialty',
                              'followersCount', 'followingCount', 'postsCount', 'avatarData', 'updatedAt'
                            ])
                          ) ||
@@ -366,7 +380,7 @@ service cloud.firestore {
                        incoming().keys().hasAll(['userId', 'farmerId', 'name', 'createdAt', 'updatedAt']) &&
                        incoming().keys().hasOnly([
                          'userId', 'farmerId', 'name', 'village', 'taluka', 'district', 'state',
-                         'bigha', 'mobile', 'bloodGroup', 'points',
+                         'bigha', 'mobile', 'bloodGroup', 'role', 'officerSpecialty', 'points',
                          'showVillagePublic', 'showDistrictPublic', 'showCropsPublic', 'showExperiencePublic',
                          'backupJson', 'createdAt', 'updatedAt'
                        ]) &&
@@ -379,7 +393,7 @@ service cloud.firestore {
                        isValidPrivateFarmerData(incoming()) &&
                        incoming().diff(existing()).affectedKeys().hasOnly([
                          'farmerId', 'name', 'village', 'taluka', 'district', 'state',
-                         'bigha', 'mobile', 'bloodGroup', 'points',
+                         'bigha', 'mobile', 'bloodGroup', 'role', 'officerSpecialty', 'points',
                          'showVillagePublic', 'showDistrictPublic', 'showCropsPublic', 'showExperiencePublic',
                          'backupJson', 'updatedAt'
                        ]);

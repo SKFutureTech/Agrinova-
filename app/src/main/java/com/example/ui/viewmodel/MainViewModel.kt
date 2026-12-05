@@ -77,6 +77,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _restoredAuthUid = MutableStateFlow<String?>(null)
     val restoredAuthUid: StateFlow<String?> = _restoredAuthUid.asStateFlow()
 
+    private val _postOnboardingRoute = MutableStateFlow<String?>(null)
+    val postOnboardingRoute: StateFlow<String?> = _postOnboardingRoute.asStateFlow()
+
+    fun consumePostOnboardingRoute() {
+        _postOnboardingRoute.value = null
+    }
+
     private var tts: TextToSpeech? = null
     private var ttsReady = false
 
@@ -285,7 +292,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     showVillagePublic = cloudPriv?.get("showVillagePublic") as? Boolean ?: localSession.showVillagePublic,
                     showDistrictPublic = cloudPriv?.get("showDistrictPublic") as? Boolean ?: localSession.showDistrictPublic,
                     showCropsPublic = cloudPriv?.get("showCropsPublic") as? Boolean ?: localSession.showCropsPublic,
-                    showExperiencePublic = cloudPriv?.get("showExperiencePublic") as? Boolean ?: localSession.showExperiencePublic
+                    showExperiencePublic = cloudPriv?.get("showExperiencePublic") as? Boolean ?: localSession.showExperiencePublic,
+                    role = ((cloudPriv?.get("role") as? String) ?: cloudPub?.role.orEmpty())
+                        .let { if (it.equals("OFFICER", ignoreCase = true)) "OFFICER" else localSession.role },
+                    officerSpecialty = ((cloudPriv?.get("officerSpecialty") as? String) ?: cloudPub?.officerSpecialty.orEmpty())
+                        .ifBlank { localSession.officerSpecialty }
                 )
                 val shouldMarkOnboarded = restoredName.isNotBlank() &&
                     !restoredName.equals("Farmer", ignoreCase = true)
@@ -317,13 +328,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         bigha: Double,
         district: String,
         state: String,
-        morningVoice: Boolean
+        morningVoice: Boolean,
+        role: String = "FARMER",
+        officerSpecialty: String = "",
+        navigateToAfterSave: String? = null
     ) {
         viewModelScope.launch {
-            prefs.saveOnboardingProfile(name, village, bigha, district, state, morningVoice)
+            prefs.saveOnboardingProfile(
+                name = name,
+                village = village,
+                bigha = bigha,
+                district = district,
+                state = state,
+                morningVoice = morningVoice,
+                role = role,
+                officerSpecialty = officerSpecialty
+            )
             val savedProfile = prefs.profileFlow.first()
             val pts = prefs.pointsFlow.first()
             container.socialRepository.upsertFarmerProfiles(savedProfile, pts)
+            if (!navigateToAfterSave.isNullOrBlank()) {
+                _postOnboardingRoute.value = navigateToAfterSave
+            }
             if (morningVoice) speakMorningGreeting()
             app.triggerImmediateReminderCheck()
         }
@@ -466,6 +492,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         val routeKeywords = listOf(
+            "krishi_officer" to listOf("professor", "officer", "adhikari", "अधिकारी", "પ્રોફેસર", "કૃષિ અધિકારી", "निष्णात", "નિષ્ણાત", "nisnat", "nishnat", "specialist"),
             "weather" to listOf("mausam", "mosam", "मौसम", "હવામાન", "weather", "temperature", "tapman", "तापमान", "તાપમાન"),
             "news" to listOf("samachar", "समाचार", "સમાચાર", "news", "khabar", "खबर"),
             "meds" to listOf("dawa", "दवा", "દવા", "medicine", "pesticide"),

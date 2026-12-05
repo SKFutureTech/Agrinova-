@@ -19,6 +19,7 @@ import com.example.data.remote.WeatherLoadResult
 import com.example.data.remote.toDomain
 import com.example.domain.calculators.FarmCalculators
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -95,11 +96,17 @@ class LiveServicesViewModel(application: Application) : AndroidViewModel(applica
     private val _selectedMandiCrop = MutableStateFlow(AppCatalogConstants.MANDI_CROP_OPTIONS.first())
     val selectedMandiCrop: StateFlow<MandiCropOption> = _selectedMandiCrop.asStateFlow()
 
+    private val _allCropsInStateMode = MutableStateFlow(true)
+    val allCropsInStateMode: StateFlow<Boolean> = _allCropsInStateMode.asStateFlow()
+
     private val _mandiResult = MutableStateFlow<MandiFetchResult?>(null)
     val mandiResult: StateFlow<MandiFetchResult?> = _mandiResult.asStateFlow()
 
     private val _mandiLoading = MutableStateFlow(false)
     val mandiLoading: StateFlow<Boolean> = _mandiLoading.asStateFlow()
+
+    private val _mandiLastUpdatedText = MutableStateFlow<String?>(null)
+    val mandiLastUpdatedText: StateFlow<String?> = _mandiLastUpdatedText.asStateFlow()
 
     private val _mandiBulletins = MutableStateFlow<List<MandiBulletin>>(emptyList())
     val mandiBulletins: StateFlow<List<MandiBulletin>> = _mandiBulletins.asStateFlow()
@@ -115,6 +122,9 @@ class LiveServicesViewModel(application: Application) : AndroidViewModel(applica
 
     private val _mandiAiError = MutableStateFlow<String?>(null)
     val mandiAiError: StateFlow<String?> = _mandiAiError.asStateFlow()
+
+    private var mandiFetchJob: Job? = null
+    private var mandiInitializedFromProfile = false
 
     fun isDataGovKeyConfigured(): Boolean = container.mandiService.isDataGovKeyConfigured()
 
@@ -207,25 +217,59 @@ class LiveServicesViewModel(application: Application) : AndroidViewModel(applica
         _newsTranslateError.value = null
     }
 
-    fun setMandiSelection(state: String, crop: MandiCropOption) {
+    fun ensureInitialMandiLoad() {
+        if (!mandiInitializedFromProfile) {
+            mandiInitializedFromProfile = true
+            viewModelScope.launch {
+                val profState = prefs.profileFlow.first().state.trim()
+                val matched = AppCatalogConstants.MANDI_STATES.firstOrNull {
+                    it.equals(profState, ignoreCase = true)
+                }
+                if (matched != null) {
+                    _selectedMandiState.value = matched
+                }
+                fetchMandiPrices()
+            }
+        } else if (_mandiResult.value == null && !_mandiLoading.value) {
+            fetchMandiPrices()
+        }
+    }
+
+    fun setMandiSelection(state: String, crop: MandiCropOption, allCrops: Boolean = false) {
         _selectedMandiState.value = state
         _selectedMandiCrop.value = crop
+        _allCropsInStateMode.value = allCrops
         _mandiAiInsight.value = null
         _mandiAiError.value = null
+        fetchMandiPrices()
+    }
+
+    fun setAllCropsInStateMode(enabled: Boolean) {
+        _allCropsInStateMode.value = enabled
+        _mandiAiInsight.value = null
+        _mandiAiError.value = null
+        fetchMandiPrices()
     }
 
     fun fetchMandiPrices() {
-        viewModelScope.launch {
+        mandiFetchJob?.cancel()
+        mandiFetchJob = viewModelScope.launch {
             _mandiLoading.value = true
             _mandiBulletinsLoading.value = true
             val lang = prefs.languageFlow.first()
             val state = _selectedMandiState.value
             val crop = _selectedMandiCrop.value
+            val allCrops = _allCropsInStateMode.value
             launch {
-                _mandiResult.value = container.mandiService.fetchMandiPrices(
+                val res = container.mandiService.fetchMandiPrices(
                     state = state,
-                    crop = crop
+                    crop = crop,
+                    allCropsInState = allCrops
                 )
+                _mandiResult.value = res
+                if (res is MandiFetchResult.Success) {
+                    _mandiLastUpdatedText.value = SimpleDateFormat("hh:mm a", Locale.US).format(Date())
+                }
                 _mandiLoading.value = false
             }
             launch {

@@ -303,7 +303,7 @@ fun ConversationsListContent(
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(
-                                            text = displayName,
+                                            text = if (partner?.isOfficer == true) "🧑‍🏫 $displayName" else displayName,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
@@ -404,7 +404,9 @@ fun PrivateChatScreen(
     val incomingPending = remember(incomingFollowRequests, partnerUid) {
         incomingFollowRequests.firstOrNull { it.followerUid == partnerUid }
     }
-    val isChatUnlocked = isFollowingAccepted || isFollowerAccepted
+    val myPublicProfile by cloudVm.myPublicProfile.collectAsStateWithLifecycle()
+    val isOfficerConsultation = partner.isOfficer || (myPublicProfile?.isOfficer == true)
+    val isChatUnlocked = isFollowingAccepted || isFollowerAccepted || isOfficerConsultation
 
     LaunchedEffect(partnerUid, directoryMatch) {
         if (directoryMatch == null) {
@@ -572,15 +574,18 @@ fun PrivateChatScreen(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = partner.displayName,
+                            text = if (partner.isOfficer) "🧑‍🏫 ${partner.displayName}" else partner.displayName,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         val loc = listOf(partner.district, partner.state).filter { it.isNotBlank() }.joinToString(", ")
+                        val roleSuffix = if (partner.isOfficer) {
+                            " • ${partner.officerSpecialty.ifBlank { mainVm.l3("કૃષિ અધિકારી", "कृषि अधिकारी", "Krishi Officer") }}"
+                        } else ""
                         Text(
-                            text = "🆔 ${partner.farmerId}${if (loc.isNotBlank()) " • $loc" else ""}",
+                            text = "🆔 ${partner.farmerId}$roleSuffix${if (loc.isNotBlank()) " • $loc" else ""}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
@@ -658,11 +663,19 @@ fun PrivateChatScreen(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        val starters = listOf(
-                            mainVm.l3("🙏 નમસ્તે ભાઈ!", "🙏 नमस्ते भाई!", "🙏 Namaste!"),
-                            mainVm.l3("🌾 કયો પાક વાવ્યો છે?", "🌾 कौन सी फसल बोई है?", "🌾 Which crop are you growing?"),
-                            mainVm.l3("🏪 આજના મંડી ભાવ શું છે?", "🏪 आज के मंडी भाव क्या हैं?", "🏪 Any local mandi price updates?")
-                        )
+                        val starters = if (partner.isOfficer) {
+                            listOf(
+                                mainVm.l3("🙏 નમસ્તે સાહેબ, પાક વિશે સલાહ જોઈએ છે", "🙏 नमस्ते सर, फसल के बारे में सलाह चाहिए", "🙏 Namaste Sir, need crop advice"),
+                                mainVm.l3("🍂 પાનમાં રોગ દેખાય છે, શું દવા વાપરું?", "🍂 पत्तों में रोग दिख रहा है, कौन सी दवा डालें?", "🍂 Leaf disease seen — which spray?"),
+                                mainVm.l3("💧 ખાતર અને પિયતની યોગ્ય રીત જણાવો", "💧 खाद और सिंचाई की सही विधि बताएं", "💧 Advice on fertilizer & irrigation")
+                            )
+                        } else {
+                            listOf(
+                                mainVm.l3("🙏 નમસ્તે ભાઈ!", "🙏 नमस्ते भाई!", "🙏 Namaste!"),
+                                mainVm.l3("🌾 કયો પાક વાવ્યો છે?", "🌾 कौन सी फसल बोई है?", "🌾 Which crop are you growing?"),
+                                mainVm.l3("🏪 આજના મંડી ભાવ શું છે?", "🏪 आज के मंडी भाव क्या हैं?", "🏪 Any local mandi price updates?")
+                            )
+                        }
                         starters.forEach { sample ->
                             SuggestionChip(
                                 onClick = { cloudVm.sendChatMessage(partner, sample, null) },

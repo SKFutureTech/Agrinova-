@@ -7,16 +7,21 @@ import com.example.data.model.AppLanguage
 import com.example.data.model.MandiCropOption
 import com.example.data.model.MandiPriceRecord
 import com.google.firebase.Firebase
+import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.QuotaExceededException
+import com.google.firebase.ai.type.RequestTimeoutException
+import com.google.firebase.ai.type.ServerException
+import com.google.firebase.ai.type.ThinkingLevel
+import com.google.firebase.ai.type.generationConfig
+import com.google.firebase.ai.type.thinkingConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import okhttp3.Cookie
-import okhttp3.CookieJar
-import okhttp3.FormBody
-import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -29,6 +34,9 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 private const val MANDI_TAG = "MandiService"
+private const val DHARUN_MANDI_BASE = "https://api.dharun.dev/v1/mandi"
+private const val AI_PRIMARY_TIMEOUT_MS = 25_000L
+private const val AI_FALLBACK_TIMEOUT_MS = 35_000L
 
 data class MandiBulletin(
     val title: String,
@@ -38,33 +46,38 @@ data class MandiBulletin(
 )
 
 sealed interface MandiFetchResult {
-    data class Success(val records: List<MandiPriceRecord>, val sourceLabel: String) : MandiFetchResult
+    data class Success(
+        val records: List<MandiPriceRecord>,
+        val sourceLabel: String,
+        val isCachedFallback: Boolean = false,
+        val isCrossStateFallback: Boolean = false
+    ) : MandiFetchResult
+
     data class Empty(val sourceLabel: String) : MandiFetchResult
     data class Error(val message: String, val showPortalHint: Boolean = true) : MandiFetchResult
 }
 
 class MandiService(private val httpClient: OkHttpClient) {
 
-    private val cookieStore = ConcurrentHashMap<String, List<Cookie>>()
+    private val recentSuccessCache = ConcurrentHashMap<String, MandiFetchResult.Success>()
 
-    private val enamClient: OkHttpClient by lazy {
-        httpClient.newBuilder()
-            .cookieJar(object : CookieJar {
-                override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
-                    if (cookies.isNotEmpty()) {
-                        cookieStore[url.host] = cookies
-                    }
+    private fun createAiModel(modelName: String, level: ThinkingLevel): GenerativeModel =
+        Firebase.ai.generativeModel(
+            modelName = modelName,
+            generationConfig = generationConfig {
+                maxOutputTokens = 2048
+                thinkingConfig = thinkingConfig {
+                    thinkingLevel = level
                 }
+            }
+        )
 
-                override fun loadForRequest(url: HttpUrl): List<Cookie> {
-                    return cookieStore[url.host].orEmpty()
-                }
-            })
-            .build()
+    private val primaryAiModel by lazy {
+        createAiModel("gemini-4-hydrogen", ThinkingLevel.LOW)
     }
 
-    private val aiModel by lazy {
-        Firebase.ai.generativeModel("gemini-3.5-flash-lite")
+    private val fallbackAiModel by lazy {
+        createAiModel("gemini-3.5-flash-lite", ThinkingLevel.MINIMAL)
     }
 
     fun isDataGovKeyConfigured(): Boolean {
@@ -74,28 +87,41 @@ class MandiService(private val httpClient: OkHttpClient) {
 
     suspend fun fetchMandiPrices(
         state: String,
-        crop: MandiCropOption
+        crop: MandiCropOption,
+        allCropsInState: Boolean = false
     ): MandiFetchResult = withContext(Dispatchers.IO) {
+        val normalizedState = state.trim().ifBlank { "Gujarat" }
+        val isAllIndia = normalizedState.equals("All India", ignoreCase = true)
+        val cacheKey = "${normalizedState.lowercase(Locale.US)}|${if (allCropsInState) "ALL" else crop.en.lowercase(Locale.US)}"
+
+        // 1. Live Agmarknet / data.gov.in JSON mirror (zero API key required, refreshed every 3h)
+        val liveResult = fetchFromDharunAgmarknet(normalizedState, isAllIndia, crop, allCropsInState)
+        if (liveResult is MandiFetchResult.Success) {
+            recentSuccessCache[cacheKey] = liveResult
+            return@withContext liveResult
+        }
+
+        // 2. Optional direct data.gov.in fallback if user configured a custom key
         val apiKey = BuildConfig.DATA_GOV_API_KEY
-        if (apiKey.isNotBlank() && apiKey != "MY_DATA_GOV_API_KEY") {
-            val govResult = fetchFromDataGov(apiKey, state, crop)
+        if (apiKey.isNotBlank() && apiKey != "MY_DATA_GOV_API_KEY" && !isAllIndia && !allCropsInState) {
+            val govResult = fetchFromDataGov(apiKey, normalizedState, crop)
             if (govResult is MandiFetchResult.Success) {
+                recentSuccessCache[cacheKey] = govResult
                 return@withContext govResult
             }
         }
 
-        // Direct e-NAM live trade lookup (no API key required).
-        val enamRecords = fetchFromEnamWithFallback(state, crop)
-        if (enamRecords != null) {
-            return@withContext if (enamRecords.isEmpty()) {
-                MandiFetchResult.Empty("e-NAM (enam.gov.in)")
-            } else {
-                MandiFetchResult.Success(enamRecords.take(50), "e-NAM Live Trade")
-            }
+        // 3. Return recently fetched live snapshot if temporarily unreachable
+        recentSuccessCache[cacheKey]?.let { cached ->
+            return@withContext cached.copy(isCachedFallback = true)
+        }
+
+        if (liveResult is MandiFetchResult.Empty) {
+            return@withContext liveResult
         }
 
         MandiFetchResult.Error(
-            "e-NAM live trade table is temporarily busy or did not return trade rows right now. Check Live Mandi Bulletins & Govt MSP below or open the official e-NAM portal.",
+            "Unable to fetch live Agmarknet mandi rates right now. Check your internet connection or tap Refresh to retry.",
             showPortalHint = true
         )
     }
@@ -105,15 +131,16 @@ class MandiService(private val httpClient: OkHttpClient) {
         crop: MandiCropOption,
         lang: AppLanguage
     ): List<MandiBulletin> = withContext(Dispatchers.IO) {
+        val regionText = if (state.equals("All India", ignoreCase = true)) "India" else state
         val cropTerm = when (lang) {
             AppLanguage.GU -> "${crop.gu} ${crop.en}"
             AppLanguage.HI -> "${crop.hi} ${crop.en}"
             AppLanguage.EN -> crop.en
         }
         val query = when (lang) {
-            AppLanguage.GU -> "$cropTerm મંડી ભાવ $state APMC"
-            AppLanguage.HI -> "$cropTerm मंडी भाव $state आज"
-            AppLanguage.EN -> "$cropTerm mandi price bhav $state today APMC"
+            AppLanguage.GU -> "$cropTerm મંડી ભાવ $regionText APMC"
+            AppLanguage.HI -> "$cropTerm मंडी भाव $regionText आज"
+            AppLanguage.EN -> "$cropTerm mandi price bhav $regionText today APMC"
         }
         val hl = when (lang) {
             AppLanguage.GU -> "gu&gl=IN&ceid=IN:gu"
@@ -149,9 +176,10 @@ class MandiService(private val httpClient: OkHttpClient) {
         val liveSummary = if (liveRecords.isEmpty()) {
             "No live APMC rows returned in this query."
         } else {
-            val avg = liveRecords.map { it.modalPricePerQuintal }.filter { it > 0 }.average()
-            val top = liveRecords.maxByOrNull { it.modalPricePerQuintal }
-            "Live e-NAM count=${liveRecords.size}, avg=₹${avg.toInt()}/q, highest=${top?.market} ₹${top?.modalPricePerQuintal?.toInt()}/q"
+            val valid = liveRecords.filter { it.modalPricePerQuintal > 0 }
+            val avg = if (valid.isNotEmpty()) valid.map { it.modalPricePerQuintal }.average() else 0.0
+            val top = valid.maxByOrNull { it.modalPricePerQuintal }
+            "Live Agmarknet count=${liveRecords.size}, avg=₹${avg.toInt()}/q, highest=${top?.market} (${top?.state}) ₹${top?.modalPricePerQuintal?.toInt()}/q"
         }
         val mspText = if (crop.mspPerQuintal > 0) "Govt MSP is ₹${crop.mspPerQuintal}/quintal." else "No fixed Govt MSP."
         val prompt = """
@@ -161,14 +189,13 @@ class MandiService(private val httpClient: OkHttpClient) {
             Cover:
             1) Price comparison vs MSP & per-20kg (mann) benchmark
             2) Quality/moisture grading tips to get top APMC rate
-            3) e-NAM auction & timing advice (sell vs short storage)
-            4) Official channels (e-NAM / Agmarknet / FPO).
+            3) APMC / e-NAM auction & timing advice (sell vs short storage)
+            4) Official channels (Agmarknet / e-NAM / FPO).
         """.trimIndent()
         try {
-            val response = withTimeout(30_000L) {
-                aiModel.generateContent(prompt)
+            val text = runAiWithFailover { model ->
+                model.generateContent(prompt).text?.trim().orEmpty()
             }
-            val text = response.text?.trim().orEmpty()
             if (text.isNotBlank()) Result.success(text)
             else Result.failure(IllegalStateException("Empty AI response"))
         } catch (e: TimeoutCancellationException) {
@@ -181,120 +208,178 @@ class MandiService(private val httpClient: OkHttpClient) {
         }
     }
 
-    private fun fetchFromEnamWithFallback(state: String, crop: MandiCropOption): List<MandiPriceRecord>? {
-        ensureEnamSessionCookie()
-        val stateAttempt = queryEnamEndpoint(state.uppercase(Locale.US), daysBack = 7, crop = crop)
-        if (!stateAttempt.isNullOrEmpty()) return stateAttempt
-
-        val widerAllAttempt = queryEnamEndpoint("-- All --", daysBack = 10, crop = crop)
-        if (!widerAllAttempt.isNullOrEmpty()) {
-            val stateFiltered = widerAllAttempt.filter {
-                it.state.equals(state, ignoreCase = true)
-            }
-            return stateFiltered.ifEmpty { widerAllAttempt }
+    private suspend fun <T> runAiWithFailover(block: suspend (GenerativeModel) -> T): T {
+        try {
+            return withTimeout(AI_PRIMARY_TIMEOUT_MS) { block(primaryAiModel) }
+        } catch (e: TimeoutCancellationException) {
+            currentCoroutineContext().ensureActive()
+            Log.w(MANDI_TAG, "Primary AI model timed out; failing over to flash-lite", e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val msg = e.message.orEmpty().lowercase(Locale.US)
+            val isAuthOrAppCheck = "app check" in msg || Regex("\\b(?:401|403)\\b").containsMatchIn(msg)
+            val isTransient = e is RequestTimeoutException || e is QuotaExceededException ||
+                (e is ServerException && !isAuthOrAppCheck)
+            if (!isTransient) throw e
+            Log.w(MANDI_TAG, "Primary AI model hit transient issue; failing over", e)
         }
-        return stateAttempt ?: widerAllAttempt
+        return withTimeout(AI_FALLBACK_TIMEOUT_MS) { block(fallbackAiModel) }
     }
 
-    private fun ensureEnamSessionCookie() {
-        if (cookieStore["enam.gov.in"].orEmpty().isNotEmpty()) return
-        runCatching {
-            val req = Request.Builder()
-                .url("https://enam.gov.in/web/dashboard/trade-data")
-                .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/125.0 Mobile Safari/537.36")
-                .get()
-                .build()
-            enamClient.newCall(req).execute().close()
-        }
-    }
-
-    private fun queryEnamEndpoint(
-        stateParam: String,
-        daysBack: Int,
-        crop: MandiCropOption
-    ): List<MandiPriceRecord>? {
+    private fun fetchFromDharunAgmarknet(
+        state: String,
+        isAllIndia: Boolean,
+        crop: MandiCropOption,
+        allCropsInState: Boolean
+    ): MandiFetchResult {
+        var anyNetworkSuccess = false
         val dateFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-        val cal = Calendar.getInstance()
-        val toDate = dateFmt.format(cal.time)
-        cal.add(Calendar.DAY_OF_YEAR, -daysBack)
-        val fromDate = dateFmt.format(cal.time)
 
-        val form = FormBody.Builder()
-            .add("language", "en")
-            .add("stateName", stateParam)
-            .add("apmcName", "-- All --")
-            .add("commodityName", "-- All --")
-            .add("fromDate", fromDate)
-            .add("toDate", toDate)
-            .build()
+        fun queryDharun(
+            stateParam: String?,
+            commodityParam: String?,
+            dateParam: String?,
+            limit: Int = 120
+        ): List<MandiPriceRecord>? {
+            val params = buildList {
+                if (!stateParam.isNullOrBlank()) add("state=${URLEncoder.encode(stateParam, "UTF-8")}")
+                if (!commodityParam.isNullOrBlank()) add("commodity=${URLEncoder.encode(commodityParam, "UTF-8")}")
+                if (!dateParam.isNullOrBlank()) add("date=${URLEncoder.encode(dateParam, "UTF-8")}")
+                add("limit=$limit")
+            }.joinToString("&")
+            val url = "$DHARUN_MANDI_BASE?$params"
+            return executeDharunQuery(url)?.also { anyNetworkSuccess = true }
+        }
 
-        return runCatching {
-            val req = Request.Builder()
-                .url("https://enam.gov.in/web/Ajax_ctrl/trade_data_list")
-                .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/125.0 Mobile Safari/537.36")
-                .header("Accept", "application/json, text/javascript, */*; q=0.01")
-                .header("Origin", "https://enam.gov.in")
-                .header("Referer", "https://enam.gov.in/web/dashboard/trade-data")
-                .header("X-Requested-With", "XMLHttpRequest")
-                .post(form)
-                .build()
-
-            enamClient.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) {
-                    Log.w(MANDI_TAG, "e-NAM HTTP ${resp.code}")
-                    return@runCatching null
-                }
-                val raw = resp.body?.string()?.trim().orEmpty()
-                if (raw.isBlank() || !raw.startsWith("{")) {
-                    Log.w(MANDI_TAG, "Unexpected e-NAM non-JSON response")
-                    return@runCatching null
-                }
-                val root = JSONObject(raw)
-                val arr = root.optJSONArray("data") ?: return@runCatching emptyList<MandiPriceRecord>()
-                val parsed = buildList<MandiPriceRecord>(arr.length()) {
-                    for (i in 0 until arr.length()) {
-                        val o = arr.getJSONObject(i)
-                        val commodity = o.optString("commodity").ifBlank { o.optString("Commodity") }.trim()
-                        val apmc = o.optString("apmc").ifBlank { o.optString("apmc_name") }.trim()
-                        val st = o.optString("state").trim()
-                        val modal = parsePrice(o.optString("modal_price"))
-                        val min = parsePrice(o.optString("min_price")).let { if (it > 0) it else modal }
-                        val max = parsePrice(o.optString("max_price")).let { if (it > 0) it else modal }
-                        val dateStr = o.optString("created_at").ifBlank { o.optString("date") }.take(10)
-                        val uom = o.optString("Commodity_Uom").trim()
-                        if (commodity.isNotBlank() && modal > 0.0) {
-                            add(
-                                MandiPriceRecord(
-                                    commodity = commodity,
-                                    variety = uom,
-                                    market = apmc.ifBlank { "e-NAM APMC" },
-                                    district = o.optString("district").trim(),
-                                    state = st,
-                                    arrivalDate = dateStr.ifBlank { toDate },
-                                    minPricePerQuintal = min,
-                                    maxPricePerQuintal = max,
-                                    modalPricePerQuintal = modal
-                                )
-                            )
-                        }
-                    }
-                }
-                val keywords = listOf(crop.searchKeyword, crop.agmarknetCommodity, crop.en)
-                    .map { it.trim().lowercase(Locale.US) }
-                    .filter { it.isNotBlank() }
-                val filtered = parsed.filter { rec ->
-                    val lc = rec.commodity.lowercase(Locale.US)
-                    keywords.any { kw -> lc.contains(kw) }
-                }
-                filtered.ifEmpty { parsed }
+        val stateFilter = if (isAllIndia) null else state
+        val recentDates: List<String?> = buildList {
+            add(null) // latest reporting day
+            for (daysAgo in 1..3) {
+                val cal = Calendar.getInstance()
+                cal.add(Calendar.DAY_OF_YEAR, -daysAgo)
+                add(dateFmt.format(cal.time))
             }
-        }.onFailure { e ->
-            Log.w(MANDI_TAG, "e-NAM fetch error: ${e.message}")
-        }.getOrNull()
+        }
+
+        // Case A: User selected "All Crops" in the chosen state (or All India)
+        if (allCropsInState) {
+            val collected = linkedMapOf<String, MandiPriceRecord>()
+            for (d in recentDates) {
+                val batch = queryDharun(stateParam = stateFilter, commodityParam = null, dateParam = d, limit = 150)
+                if (!batch.isNullOrEmpty()) {
+                    batch.forEach { r ->
+                        val key = "${r.market}|${r.commodity}|${r.variety}|${r.arrivalDate}"
+                        collected.putIfAbsent(key, r)
+                    }
+                    if (collected.size >= 40) break
+                }
+            }
+            if (collected.isNotEmpty()) {
+                val sorted = collected.values
+                    .sortedWith(compareByDescending<MandiPriceRecord> { it.arrivalDate }.thenBy { it.market }.thenBy { it.commodity })
+                    .take(80)
+                val latestDate = sorted.firstOrNull()?.arrivalDate.orEmpty()
+                val label = if (isAllIndia) "Agmarknet Live All India ($latestDate)" else "Agmarknet Live ($state • $latestDate)"
+                return MandiFetchResult.Success(sorted, label)
+            }
+            return if (anyNetworkSuccess) MandiFetchResult.Empty("Agmarknet ($state)")
+            else MandiFetchResult.Error("Network unavailable while fetching Agmarknet rates.")
+        }
+
+        // Case B: Specific crop selected — try exact commodity across latest + last 3 reporting days in chosen state
+        val exactCollected = linkedMapOf<String, MandiPriceRecord>()
+        for (d in recentDates) {
+            val batch = queryDharun(stateParam = stateFilter, commodityParam = crop.agmarknetCommodity, dateParam = d, limit = 100)
+            if (!batch.isNullOrEmpty()) {
+                batch.forEach { r ->
+                    val key = "${r.market}|${r.commodity}|${r.variety}|${r.arrivalDate}"
+                    exactCollected.putIfAbsent(key, r)
+                }
+                if (exactCollected.size >= 15) break
+            }
+        }
+        if (exactCollected.isNotEmpty()) {
+            val sorted = exactCollected.values
+                .sortedWith(compareByDescending<MandiPriceRecord> { it.arrivalDate }.thenByDescending { it.modalPricePerQuintal })
+                .take(60)
+            val latestDate = sorted.firstOrNull()?.arrivalDate.orEmpty()
+            val label = if (isAllIndia) "Agmarknet Live All India ($latestDate)" else "Agmarknet Live ($state • $latestDate)"
+            return MandiFetchResult.Success(sorted, label)
+        }
+
+        // Case C: Fuzzy keyword scan across all commodities reported in chosen state (catches Agmarknet naming variants)
+        if (!isAllIndia) {
+            val keywordCollected = linkedMapOf<String, MandiPriceRecord>()
+            for (d in recentDates.take(3)) {
+                val stateBatch = queryDharun(stateParam = state, commodityParam = null, dateParam = d, limit = 300)
+                if (!stateBatch.isNullOrEmpty()) {
+                    val matched = filterRecordsByCrop(stateBatch, crop)
+                    matched.forEach { r ->
+                        val key = "${r.market}|${r.commodity}|${r.variety}|${r.arrivalDate}"
+                        keywordCollected.putIfAbsent(key, r)
+                    }
+                    if (keywordCollected.size >= 15) break
+                }
+            }
+            if (keywordCollected.isNotEmpty()) {
+                val sorted = keywordCollected.values
+                    .sortedWith(compareByDescending<MandiPriceRecord> { it.arrivalDate }.thenByDescending { it.modalPricePerQuintal })
+                    .take(60)
+                val latestDate = sorted.firstOrNull()?.arrivalDate.orEmpty()
+                return MandiFetchResult.Success(sorted, "Agmarknet Live ($state • $latestDate)")
+            }
+
+            // Case D: If the state had 0 trades for that crop in last 3 days, show All-India live rates for that crop
+            val indiaCollected = linkedMapOf<String, MandiPriceRecord>()
+            for (d in recentDates.take(2)) {
+                val indiaBatch = queryDharun(stateParam = null, commodityParam = crop.agmarknetCommodity, dateParam = d, limit = 60)
+                if (!indiaBatch.isNullOrEmpty()) {
+                    indiaBatch.forEach { r ->
+                        val key = "${r.market}|${r.commodity}|${r.variety}|${r.arrivalDate}"
+                        indiaCollected.putIfAbsent(key, r)
+                    }
+                    if (indiaCollected.size >= 20) break
+                }
+            }
+            if (indiaCollected.isNotEmpty()) {
+                val sorted = indiaCollected.values
+                    .sortedWith(compareByDescending<MandiPriceRecord> { it.arrivalDate }.thenByDescending { it.modalPricePerQuintal })
+                    .take(50)
+                val latestDate = sorted.firstOrNull()?.arrivalDate.orEmpty()
+                return MandiFetchResult.Success(
+                    records = sorted,
+                    sourceLabel = "Agmarknet All-India (${crop.en} • $latestDate)",
+                    isCrossStateFallback = true
+                )
+            }
+        }
+
+        return if (anyNetworkSuccess) {
+            MandiFetchResult.Empty("Agmarknet ($state)")
+        } else {
+            MandiFetchResult.Error("Network unavailable while connecting to live Agmarknet feed.")
+        }
     }
 
-    private fun parsePrice(raw: String): Double =
-        raw.replace(",", "").replace("₹", "").trim().toDoubleOrNull() ?: 0.0
+    private fun executeDharunQuery(url: String): List<MandiPriceRecord>? = runCatching {
+        val req = Request.Builder()
+            .url(url)
+            .header("Accept", "application/json")
+            .header("User-Agent", "AgriNova-Android/1.0")
+            .build()
+        httpClient.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) {
+                Log.w(MANDI_TAG, "Agmarknet mirror HTTP ${resp.code} for $url")
+                return@runCatching null
+            }
+            val body = resp.body?.string().orEmpty()
+            if (body.isBlank()) return@runCatching null
+            parseDharunMandiJson(body)
+        }
+    }.onFailure { e ->
+        Log.w(MANDI_TAG, "Agmarknet mirror error: ${e.message}")
+    }.getOrNull()
 
     private fun parseMandiRss(xml: String): List<MandiBulletin> {
         val out = mutableListOf<MandiBulletin>()
@@ -380,10 +465,7 @@ class MandiService(private val httpClient: OkHttpClient) {
             val all = executeDataGovQuery(fallbackUrl) ?: return MandiFetchResult.Error(
                 "Network error while searching commodity prices."
             )
-            all.filter {
-                it.commodity.contains(crop.searchKeyword, ignoreCase = true) ||
-                    it.commodity.contains(crop.en, ignoreCase = true)
-            }
+            filterRecordsByCrop(all, crop)
         }
 
         if (records.isEmpty()) {
@@ -427,5 +509,77 @@ class MandiService(private val httpClient: OkHttpClient) {
     private fun dateSortKey(ddMmYyyy: String): String {
         val parts = ddMmYyyy.split("/")
         return if (parts.size == 3) "${parts[2]}${parts[1]}${parts[0]}" else ddMmYyyy
+    }
+
+    companion object {
+        fun parseDharunMandiJson(rawJson: String): List<MandiPriceRecord> {
+            val root = JSONObject(rawJson)
+            val arr = root.optJSONArray("data") ?: return emptyList()
+            return buildList(arr.length()) {
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val commodity = o.optString("commodity").trim()
+                    val market = o.optString("market").trim()
+                    val modal = o.optDouble("modal_price", Double.NaN).let {
+                        if (it.isNaN()) o.optString("modal_price").toDoubleOrNull() ?: 0.0 else it
+                    }
+                    if (commodity.isBlank() || modal <= 0.0) continue
+                    val min = o.optDouble("min_price", Double.NaN).let {
+                        if (it.isNaN()) o.optString("min_price").toDoubleOrNull() ?: modal else it
+                    }.let { if (it > 0.0) it else modal }
+                    val max = o.optDouble("max_price", Double.NaN).let {
+                        if (it.isNaN()) o.optString("max_price").toDoubleOrNull() ?: modal else it
+                    }.let { if (it > 0.0) it else modal }
+                    val varietyRaw = o.optString("variety").trim()
+                    val gradeRaw = o.optString("grade").trim()
+                    val combinedVariety = listOf(varietyRaw, gradeRaw)
+                        .filter { it.isNotBlank() && !it.equals("Other", ignoreCase = true) }
+                        .distinct()
+                        .joinToString(" • ")
+                        .ifBlank { varietyRaw }
+                    add(
+                        MandiPriceRecord(
+                            commodity = commodity,
+                            variety = combinedVariety,
+                            market = market.ifBlank { "APMC Market" },
+                            district = o.optString("district").trim(),
+                            state = o.optString("state").trim(),
+                            arrivalDate = o.optString("date").trim(),
+                            minPricePerQuintal = min,
+                            maxPricePerQuintal = max,
+                            modalPricePerQuintal = modal
+                        )
+                    )
+                }
+            }
+        }
+
+        fun filterRecordsByCrop(records: List<MandiPriceRecord>, crop: MandiCropOption): List<MandiPriceRecord> {
+            val keywords = buildList {
+                add(crop.searchKeyword)
+                add(crop.en)
+                add(crop.agmarknetCommodity)
+                if (crop.en.equals("Moong", ignoreCase = true)) {
+                    add("green gram")
+                    add("moath")
+                }
+                if (crop.en.equals("Urad", ignoreCase = true)) {
+                    add("black gram")
+                    add("urd")
+                }
+                if (crop.en.equals("Cumin", ignoreCase = true)) {
+                    add("jeera")
+                    add("cumin")
+                }
+                if (crop.en.equals("Soybean", ignoreCase = true)) {
+                    add("soyabean")
+                }
+            }.map { it.trim().lowercase(Locale.US) }.filter { it.isNotBlank() }.distinct()
+
+            return records.filter { rec ->
+                val c = rec.commodity.lowercase(Locale.US)
+                keywords.any { kw -> c.contains(kw) }
+            }
+        }
     }
 }

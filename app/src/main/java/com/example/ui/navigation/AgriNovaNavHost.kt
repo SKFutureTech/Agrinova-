@@ -84,6 +84,7 @@ import com.example.ui.screens.HowToPlayerScreen
 import com.example.ui.screens.InfoGuideScreen
 import com.example.ui.screens.IrrigationScheduleScreen
 import com.example.ui.screens.KisanCardScreen
+import com.example.ui.screens.KrishiProfessorScreen
 import com.example.ui.screens.LabourAndContactsScreen
 import com.example.ui.screens.LedgerScreen
 import com.example.ui.screens.LivestockScreen
@@ -200,11 +201,21 @@ fun AgriNovaMainShell(
         }
     }
 
+    val postOnboardingRoute by mainVm.postOnboardingRoute.collectAsStateWithLifecycle()
+
     LaunchedEffect(pendingDeepLinkRoute) {
         val target = pendingDeepLinkRoute
         if (!target.isNullOrBlank()) {
             navController.navigate(normalizeRoute(target)) { launchSingleTop = true }
             onConsumeDeepLink()
+        }
+    }
+
+    LaunchedEffect(postOnboardingRoute) {
+        val target = postOnboardingRoute
+        if (!target.isNullOrBlank()) {
+            navController.navigate(normalizeRoute(target)) { launchSingleTop = true }
+            mainVm.consumePostOnboardingRoute()
         }
     }
 
@@ -561,6 +572,16 @@ private fun AgriNovaNavGraph(
                 partnerUid = targetUid,
                 mainVm = mainVm,
                 cloudVm = cloudVm,
+                onBack = goBack
+            )
+        }
+        composable("krishi_officer") {
+            KrishiProfessorScreen(
+                uiState = uiState,
+                mainVm = mainVm,
+                cloudVm = cloudVm,
+                onOpenOfficerChat = openPrivateChat,
+                onOpenProfile = { onNavigate("profile") },
                 onBack = goBack
             )
         }

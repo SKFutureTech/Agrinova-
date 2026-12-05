@@ -224,6 +224,9 @@ class FirestoreSocialRepository(
             val publicCrops = if (localProfile.showCropsPublic) localProfile.cropsCultivated.trim().take(200) else ""
             val publicExp = if (localProfile.showExperiencePublic) localProfile.experienceYears.trim().take(40) else ""
 
+            val normalizedRole = if (localProfile.isOfficer) "OFFICER" else "FARMER"
+            val safeSpecialty = if (normalizedRole == "OFFICER") localProfile.officerSpecialty.trim().take(120) else ""
+
             if (!existingPublic.exists()) {
                 val createMap = mutableMapOf<String, Any>(
                     "userId" to uid,
@@ -238,6 +241,8 @@ class FirestoreSocialRepository(
                     "cropsCultivated" to publicCrops,
                     "experienceYears" to publicExp,
                     "bio" to localProfile.bio.trim().take(300),
+                    "role" to normalizedRole,
+                    "officerSpecialty" to safeSpecialty,
                     "followersCount" to 0L,
                     "followingCount" to 0L,
                     "postsCount" to 0L,
@@ -261,6 +266,8 @@ class FirestoreSocialRepository(
                     "cropsCultivated" to publicCrops,
                     "experienceYears" to publicExp,
                     "bio" to localProfile.bio.trim().take(300),
+                    "role" to normalizedRole,
+                    "officerSpecialty" to safeSpecialty,
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
                 if (avatarData != null) {
@@ -284,6 +291,8 @@ class FirestoreSocialRepository(
                 "bigha" to localProfile.bigha.coerceAtLeast(0.0),
                 "mobile" to localProfile.mobile.trim().take(30),
                 "bloodGroup" to localProfile.bloodGroup.trim().take(12),
+                "role" to normalizedRole,
+                "officerSpecialty" to safeSpecialty,
                 "points" to points.coerceAtLeast(0).toLong(),
                 "showVillagePublic" to localProfile.showVillagePublic,
                 "showDistrictPublic" to localProfile.showDistrictPublic,
@@ -377,6 +386,8 @@ class FirestoreSocialRepository(
                         "cropsCultivated" to myProfile.cropsCultivated.trim().take(200),
                         "experienceYears" to myProfile.experienceYears.trim().take(40),
                         "bio" to myProfile.bio.trim().take(300),
+                        "role" to (if (myProfile.isOfficer) "OFFICER" else "FARMER"),
+                        "officerSpecialty" to (if (myProfile.isOfficer) myProfile.officerSpecialty.trim().take(120) else ""),
                         "followersCount" to 0L,
                         "followingCount" to 0L,
                         "postsCount" to 0L,
@@ -919,10 +930,19 @@ class FirestoreSocialRepository(
         awaitClose { reg.remove() }
     }
 
-    private suspend fun hasAcceptedFollowConnection(uid: String, partnerUid: String): Boolean {
-        val outSnap = db.collection("follows").document("${uid}_${partnerUid}").get().awaitTask()
+    private suspend fun hasAcceptedFollowOrOfficerConnection(uid: String, partner: CloudFarmerProfile): Boolean {
+        if (partner.isOfficer) return true
+        val partnerSnap = db.collection("farmer_profiles").document(partner.userId).get().awaitTask()
+        if (partnerSnap.exists() && partnerSnap.getString("role").equals("OFFICER", ignoreCase = true)) {
+            return true
+        }
+        val mySnap = db.collection("farmer_profiles").document(uid).get().awaitTask()
+        if (mySnap.exists() && mySnap.getString("role").equals("OFFICER", ignoreCase = true)) {
+            return true
+        }
+        val outSnap = db.collection("follows").document("${uid}_${partner.userId}").get().awaitTask()
         if (outSnap.exists() && outSnap.getString("status") != "PENDING") return true
-        val inSnap = db.collection("follows").document("${partnerUid}_${uid}").get().awaitTask()
+        val inSnap = db.collection("follows").document("${partner.userId}_$uid").get().awaitTask()
         return inSnap.exists() && inSnap.getString("status") != "PENDING"
     }
 
@@ -934,7 +954,7 @@ class FirestoreSocialRepository(
         return try {
             val uid = requireUserId()
             require(partner.userId.isNotBlank() && partner.userId != uid) { "Invalid chat recipient." }
-            if (!hasAcceptedFollowConnection(uid, partner.userId)) {
+            if (!hasAcceptedFollowOrOfficerConnection(uid, partner)) {
                 return Result.failure(IllegalStateException("Follow request must be accepted before messaging."))
             }
             val (convId, u1, u2) = canonicalConversationId(uid, partner.userId)

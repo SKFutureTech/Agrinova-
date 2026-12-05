@@ -56,6 +56,8 @@ class UserPreferencesRepository(private val context: Context) {
         val PLACE_LABEL = stringPreferencesKey("place_label")
         val LOC_SOURCE = stringPreferencesKey("loc_source")
         val CARD_ISSUED = stringPreferencesKey("card_issued")
+        val ROLE = stringPreferencesKey("user_role")
+        val OFFICER_SPECIALTY = stringPreferencesKey("officer_specialty")
 
         val LANGUAGE = stringPreferencesKey("language")
         val THEME = stringPreferencesKey("theme")
@@ -158,7 +160,9 @@ class UserPreferencesRepository(private val context: Context) {
             lon = if (hasCoords) p[Keys.LON] else null,
             placeLabel = p[Keys.PLACE_LABEL] ?: "",
             locationSource = p[Keys.LOC_SOURCE] ?: "",
-            cardIssuedDate = p[Keys.CARD_ISSUED] ?: ""
+            cardIssuedDate = p[Keys.CARD_ISSUED] ?: "",
+            role = (p[Keys.ROLE] ?: "FARMER").let { if (it.equals("OFFICER", ignoreCase = true)) "OFFICER" else "FARMER" },
+            officerSpecialty = p[Keys.OFFICER_SPECIALTY] ?: ""
         )
     }
 
@@ -183,9 +187,12 @@ class UserPreferencesRepository(private val context: Context) {
         bigha: Double,
         district: String = "",
         state: String = "Gujarat",
-        morningVoice: Boolean = false
+        morningVoice: Boolean = false,
+        role: String = "FARMER",
+        officerSpecialty: String = ""
     ) {
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        val normalizedRole = if (role.equals("OFFICER", ignoreCase = true)) "OFFICER" else "FARMER"
         context.agriDataStore.edit { p ->
             if (p[Keys.FARMER_ID].isNullOrBlank()) {
                 p[Keys.FARMER_ID] = generateUniqueFarmerId(name, village)
@@ -205,6 +212,8 @@ class UserPreferencesRepository(private val context: Context) {
             p[Keys.STATE] = state
             p[Keys.BIGHA] = if (bigha > 0) bigha else 1.0
             p[Keys.MORNING_VOICE] = morningVoice
+            p[Keys.ROLE] = normalizedRole
+            p[Keys.OFFICER_SPECIALTY] = if (normalizedRole == "OFFICER") officerSpecialty.trim().take(120) else ""
             p[Keys.ONBOARDED] = true
             if (p[Keys.USERNAME].isNullOrBlank()) {
                 val clean = name.lowercase(Locale.US).replace(Regex("[^a-z0-9]"), "")
@@ -251,6 +260,9 @@ class UserPreferencesRepository(private val context: Context) {
             p[Keys.SHOW_DISTRICT_PUBLIC] = profile.showDistrictPublic
             p[Keys.SHOW_CROPS_PUBLIC] = profile.showCropsPublic
             p[Keys.SHOW_EXP_PUBLIC] = profile.showExperiencePublic
+            val normalizedRole = if (profile.role.equals("OFFICER", ignoreCase = true)) "OFFICER" else "FARMER"
+            p[Keys.ROLE] = normalizedRole
+            p[Keys.OFFICER_SPECIALTY] = if (normalizedRole == "OFFICER") profile.officerSpecialty.trim().take(120) else ""
         }
     }
 
@@ -272,6 +284,8 @@ class UserPreferencesRepository(private val context: Context) {
                 p.remove(Keys.AVATAR_URI)
                 p.remove(Keys.BLOOD_GROUP)
                 p.remove(Keys.MOBILE)
+                p.remove(Keys.ROLE)
+                p.remove(Keys.OFFICER_SPECIALTY)
                 p[Keys.BIGHA] = 1.0
                 p[Keys.HAS_COORDS] = false
                 p[Keys.PLACE_LABEL] = ""
@@ -337,6 +351,11 @@ class UserPreferencesRepository(private val context: Context) {
             p[Keys.SHOW_DISTRICT_PUBLIC] = profile.showDistrictPublic
             p[Keys.SHOW_CROPS_PUBLIC] = profile.showCropsPublic
             p[Keys.SHOW_EXP_PUBLIC] = profile.showExperiencePublic
+            val normalizedRole = if (profile.role.equals("OFFICER", ignoreCase = true)) "OFFICER" else "FARMER"
+            p[Keys.ROLE] = normalizedRole
+            if (profile.officerSpecialty.isNotBlank()) {
+                p[Keys.OFFICER_SPECIALTY] = profile.officerSpecialty.trim().take(120)
+            }
             if (points != null && points > (p[Keys.POINTS] ?: 0)) {
                 p[Keys.POINTS] = points
             }

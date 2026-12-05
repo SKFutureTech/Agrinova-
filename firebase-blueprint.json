@@ -21,6 +21,8 @@
         "followingCount": { "type": "integer", "description": "Following count" },
         "postsCount": { "type": "integer", "description": "Published post count" },
         "avatarData": { "type": "string", "description": "Optional base64 JPEG profile photo thumbnail" },
+        "role": { "type": "string", "enum": ["FARMER", "OFFICER"], "description": "Account role (FARMER or verified Krishi OFFICER)" },
+        "officerSpecialty": { "type": "string", "description": "Krishi Officer designation or specialization" },
         "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
         "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
       },
@@ -105,6 +107,8 @@
         "bigha": { "type": "number" },
         "mobile": { "type": "string" },
         "bloodGroup": { "type": "string" },
+        "role": { "type": "string", "enum": ["FARMER", "OFFICER"] },
+        "officerSpecialty": { "type": "string" },
         "points": { "type": "integer" },
         "showVillagePublic": { "type": "boolean" },
         "showDistrictPublic": { "type": "boolean" },

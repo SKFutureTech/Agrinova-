@@ -159,7 +159,7 @@ object AppCatalogConstants {
     )
 
     val MANDI_STATES = listOf(
-        "Gujarat", "Rajasthan", "Maharashtra", "Madhya Pradesh", "Uttar Pradesh",
+        "All India", "Gujarat", "Rajasthan", "Maharashtra", "Madhya Pradesh", "Uttar Pradesh",
         "Punjab", "Haryana", "Karnataka", "Andhra Pradesh", "Telangana",
         "Tamil Nadu", "West Bengal", "Bihar", "Odisha", "Chhattisgarh",
         "Kerala", "Assam", "Jharkhand", "Uttarakhand", "Himachal Pradesh"

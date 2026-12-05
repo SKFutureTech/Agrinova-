@@ -448,6 +448,60 @@ fun HomeScreen(
             }
         }
 
+        // Featured Krishi Officer / Kheti Nishnat Professor Desk Banner
+        item {
+            Card(
+                onClick = { onNavigate("krishi_officer") },
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("home_krishi_officer_banner")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(42.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text("🧑‍🏫", fontSize = 20.sp)
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = mainVm.l3(
+                                "કૃષિ અધિકારી અને ખેતી નિષ્ણાત પ્રોફેસર",
+                                "कृषि अधिकारी और खेती विशेषज्ञ प्रोफ़ेसर",
+                                "Krishi Officer & Kheti Professor Desk"
+                            ),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer
+                        )
+                        Text(
+                            text = mainVm.l3(
+                                "ખેડૂતો માટે ડાયરેક્ટ મેસેજ અને 24×7 AI નિષ્ણાત સલાહ",
+                                "किसानों के लिए डायरेक्ट मैसेज व 24×7 AI विशेषज्ञ सलाह",
+                                "Direct message registered Officers or ask Live AI Professor"
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f)
+                        )
+                    }
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = "Open Krishi Professor Desk",
+                        tint = MaterialTheme.colorScheme.onTertiaryContainer
+                    )
+                }
+            }
+        }
+
         // Dashboard Quick Action Strip: Live Mandi, Private Farmer Chat (Unread Badge), SK News
         item {
             Row(

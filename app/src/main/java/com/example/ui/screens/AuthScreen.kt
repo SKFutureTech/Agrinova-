@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -160,6 +161,47 @@ fun AuthScreen(
                                 .heightIn(min = 48.dp)
                                 .testTag("auth_lang_${lang.code}")
                         )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("auth_krishi_officer_highlight")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.School,
+                            contentDescription = "Krishi Officer Desk",
+                            tint = MaterialTheme.colorScheme.onTertiaryContainer
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = mainVm.l3(
+                                    "🧑‍🏫 કૃષિ અધિકારી અને ખેતી નિષ્ણાત પ્રોફેસર ડેસ્ક",
+                                    "🧑‍🏫 कृषि अधिकारी और खेती विशेषज्ञ प्रोफ़ेसर डेस्क",
+                                    "🧑‍🏫 Krishi Officer & Professor Consultation Desk"
+                                ),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer
+                            )
+                            Text(
+                                text = mainVm.l3(
+                                    "લોગિન કરતા જ ખેડૂતો કૃષિ અધિકારી કે પ્રોફેસરને ડાયરેક્ટ મેસેજ કરીને ખેતીની માહિતી પૂછી શકે છે.",
+                                    "लॉगिन करते ही किसान कृषि अधिकारी व प्रोफ़ेसर को डायरेक्ट मैसेज करके खेती की जानकारी पूछ सकते हैं।",
+                                    "Right after sign-in, farmers can direct-message Krishi Officers or ask the 24×7 AI Krishi Professor."
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer
+                            )
+                        }
                     }
                 }
 

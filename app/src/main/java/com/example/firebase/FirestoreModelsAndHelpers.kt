@@ -108,9 +108,13 @@ data class CloudFarmerProfile(
     val followingCount: Long = 0L,
     val postsCount: Long = 0L,
     val avatarData: String = "",
+    val role: String = "FARMER",
+    val officerSpecialty: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
-)
+) {
+    val isOfficer: Boolean get() = role.equals("OFFICER", ignoreCase = true)
+}
 
 @Keep
 @IgnoreExtraProperties

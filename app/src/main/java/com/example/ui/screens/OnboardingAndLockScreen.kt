@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
@@ -73,6 +74,8 @@ fun OnboardingScreen(
         mutableStateOf(if (uiState.profile.bigha > 0 && uiState.profile.name.isNotBlank()) uiState.profile.bigha.toString() else "")
     }
     var morningVoice by remember { mutableStateOf(uiState.morningVoice) }
+    var selectedRole by remember { mutableStateOf(uiState.profile.role.ifBlank { "FARMER" }) }
+    var officerSpecialty by remember { mutableStateOf(uiState.profile.officerSpecialty) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(uiState.profile.name) {
@@ -227,6 +230,55 @@ fun OnboardingScreen(
                     testTag = "onboard_state_dropdown"
                 )
 
+                Text(
+                    text = "🧑‍🏫 ${mainVm.l3("તમારી ભૂમિકા પસંદ કરો", "अपनी भूमिका चुनें", "Select Your Role")}",
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.align(Alignment.Start)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = selectedRole == "FARMER",
+                        onClick = { selectedRole = "FARMER" },
+                        label = { Text(mainVm.l3("👨‍🌾 ખેડૂત (Farmer)", "👨‍🌾 किसान (Farmer)", "👨‍🌾 Farmer")) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("onboard_role_farmer")
+                    )
+                    FilterChip(
+                        selected = selectedRole == "OFFICER",
+                        onClick = { selectedRole = "OFFICER" },
+                        label = { Text(mainVm.l3("🧑‍🏫 કૃષિ અધિકારી", "🧑‍🏫 कृषि अधिकारी", "🧑‍🏫 Krishi Officer")) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("onboard_role_officer")
+                    )
+                }
+
+                if (selectedRole == "OFFICER") {
+                    OutlinedTextField(
+                        value = officerSpecialty,
+                        onValueChange = { officerSpecialty = it },
+                        label = {
+                            Text(
+                                mainVm.l3(
+                                    "કૃષિ વિષય / હોદ્દો (દા.ત. Agronomy Prof, KVK)",
+                                    "कृषि विशेषज्ञता / पद (जैसे Agronomy Prof, KVK)",
+                                    "Designation / Specialty (e.g. Soil Prof, KVK Officer)"
+                                )
+                            )
+                        },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("onboard_officer_specialty_input")
+                    )
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -257,7 +309,16 @@ fun OnboardingScreen(
                         if (name.isBlank() || village.isBlank() || b == null || b <= 0.0) {
                             errorMsg = mainVm.tr("કૃપા કરીને નામ ગામ અને વીઘા સાચી રીતે લખો")
                         } else {
-                            mainVm.saveOnboarding(name, village, b, district, state, morningVoice)
+                            mainVm.saveOnboarding(
+                                name = name,
+                                village = village,
+                                bigha = b,
+                                district = district,
+                                state = state,
+                                morningVoice = morningVoice,
+                                role = selectedRole,
+                                officerSpecialty = officerSpecialty
+                            )
                         }
                     },
                     shape = RoundedCornerShape(14.dp),
@@ -270,6 +331,42 @@ fun OnboardingScreen(
                         text = "🚀 ${mainVm.tr("એપ ખોલો")}",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        val b = bighaText.toDoubleOrNull()
+                        if (name.isBlank() || village.isBlank() || b == null || b <= 0.0) {
+                            errorMsg = mainVm.tr("કૃપા કરીને નામ ગામ અને વીઘા સાચી રીતે લખો")
+                        } else {
+                            mainVm.saveOnboarding(
+                                name = name,
+                                village = village,
+                                bigha = b,
+                                district = district,
+                                state = state,
+                                morningVoice = morningVoice,
+                                role = selectedRole,
+                                officerSpecialty = officerSpecialty,
+                                navigateToAfterSave = "krishi_officer"
+                            )
+                        }
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 50.dp)
+                        .testTag("onboard_ask_officer_button")
+                ) {
+                    Icon(Icons.Default.School, contentDescription = null)
+                    Text(
+                        text = " " + mainVm.l3(
+                            "સેવ કરી કૃષિ અધિકારી / પ્રોફેસરને પૂછો",
+                            "सेव कर कृषि अधिकारी / प्रोफ़ेसर से पूछें",
+                            "Save & Ask Krishi Professor"
+                        ),
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }

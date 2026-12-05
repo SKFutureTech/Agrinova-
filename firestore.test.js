@@ -538,3 +538,92 @@ test("Private 1-to-1 chat: blocked without accepted follow, unlocked after appro
   );
 });
 
+test("Krishi Officer direct consultation: farmer can message registered OFFICER without follow while Charlie cannot snoop", async () => {
+  const farmerDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const officerDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const snooperDb = testEnv.authenticatedContext(CHARLIE_UID).firestore();
+  const now = new Date(Date.now() - 1000);
+
+  await assertSucceeds(
+    farmerDb.collection("farmer_profiles").doc(ALICE_UID).set({
+      ...validProfile(ALICE_UID, "KJR-100001", "Alice Farmer"),
+      role: "FARMER",
+    })
+  );
+  await assertSucceeds(
+    officerDb.collection("farmer_profiles").doc(BOB_UID).set({
+      ...validProfile(BOB_UID, "KJR-200002", "Prof. Patel"),
+      role: "OFFICER",
+      officerSpecialty: "KVK Agronomy & Pest Specialist",
+    })
+  );
+
+  // Invalid role enum rejected
+  await assertFails(
+    snooperDb.collection("farmer_profiles").doc(CHARLIE_UID).set({
+      ...validProfile(CHARLIE_UID, "KJR-300003", "Charlie"),
+      role: "SUPERADMIN",
+    })
+  );
+
+  const convId = `${ALICE_UID}_${BOB_UID}`;
+  const convRef = farmerDb.collection("conversations").doc(convId);
+
+  // Farmer can start conversation directly with registered Krishi Officer WITHOUT prior follow
+  await assertSucceeds(
+    convRef.set({
+      user1Uid: ALICE_UID,
+      user2Uid: BOB_UID,
+      participantUids: [ALICE_UID, BOB_UID],
+      user1Name: "Alice Farmer",
+      user1FarmerId: "KJR-100001",
+      user2Name: "Prof. Patel",
+      user2FarmerId: "KJR-200002",
+      lastMessageText: "",
+      lastMessageSenderUid: "",
+      lastMessageAt: now,
+      user1UnreadCount: 0,
+      user2UnreadCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  await assertSucceeds(
+    convRef.collection("messages").doc("q1").set({
+      conversationId: convId,
+      participantUids: [ALICE_UID, BOB_UID],
+      senderUid: ALICE_UID,
+      receiverUid: BOB_UID,
+      senderName: "Alice Farmer",
+      senderFarmerId: "KJR-100001",
+      text: "Sir, kapas na pan pila thai gaya chhe. Upay batavo.",
+      status: "SENT",
+      createdAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Officer can reply back directly
+  await assertSucceeds(
+    officerDb.collection("conversations").doc(convId).collection("messages").doc("a1").set({
+      conversationId: convId,
+      participantUids: [ALICE_UID, BOB_UID],
+      senderUid: BOB_UID,
+      receiverUid: ALICE_UID,
+      senderName: "Prof. Patel",
+      senderFarmerId: "KJR-200002",
+      text: "Leaf underside check karo, whitefly mate Neem oil + NPK spray upyogi chhe.",
+      status: "SENT",
+      createdAt: new Date(Date.now() - 300),
+    })
+  );
+
+  // Third party Charlie cannot read Farmer <-> Officer consultation
+  await assertFails(snooperDb.collection("conversations").doc(convId).get());
+  await assertFails(
+    snooperDb.collection("conversations").doc(convId).collection("messages")
+      .where("participantUids", "array-contains", CHARLIE_UID).get()
+  );
+});
+
+

@@ -243,7 +243,10 @@ class CloudCommunityViewModel(
                         showVillagePublic = priv["showVillagePublic"] as? Boolean ?: true,
                         showDistrictPublic = priv["showDistrictPublic"] as? Boolean ?: true,
                         showCropsPublic = priv["showCropsPublic"] as? Boolean ?: true,
-                        showExperiencePublic = priv["showExperiencePublic"] as? Boolean ?: true
+                        showExperiencePublic = priv["showExperiencePublic"] as? Boolean ?: true,
+                        role = ((priv["role"] as? String).orEmpty())
+                            .let { if (it.equals("OFFICER", ignoreCase = true)) "OFFICER" else "FARMER" },
+                        officerSpecialty = (priv["officerSpecialty"] as? String).orEmpty()
                     )
                     userPrefs.restoreCloudProfile(
                         uid = currentUserId,
@@ -275,7 +278,9 @@ class CloudCommunityViewModel(
             farmingInterests = effectiveProf.farmingInterests,
             cropsCultivated = if (effectiveProf.showCropsPublic) effectiveProf.cropsCultivated else "",
             experienceYears = if (effectiveProf.showExperiencePublic) effectiveProf.experienceYears else "",
-            bio = effectiveProf.bio
+            bio = effectiveProf.bio,
+            role = effectiveProf.role,
+            officerSpecialty = effectiveProf.officerSpecialty
         )
     }
 
@@ -376,8 +381,12 @@ class CloudCommunityViewModel(
         }
     }
 
-    fun canMessageUser(partnerUid: String): Boolean {
+    fun canMessageUser(partnerUid: String, partnerIsOfficer: Boolean = false): Boolean {
         if (partnerUid.isBlank() || partnerUid == currentUserId) return false
+        if (partnerIsOfficer || myPublicProfile.value?.isOfficer == true) return true
+        val dirPartner = (publicFarmersState.value as? CloudUiState.Success)
+            ?.data?.firstOrNull { it.userId == partnerUid }
+        if (dirPartner?.isOfficer == true) return true
         return acceptedFollowing.value.any { it.targetUid == partnerUid } ||
             acceptedFollowers.value.any { it.followerUid == partnerUid }
     }
@@ -476,7 +485,7 @@ class CloudCommunityViewModel(
     }
 
     fun ensureChatStarted(partner: CloudFarmerProfile) {
-        if (!canMessageUser(partner.userId)) return
+        if (!canMessageUser(partner.userId, partner.isOfficer)) return
         viewModelScope.launch {
             runCatching {
                 val myProfile = ensureProfileSynchronizedIfOnboarded() ?: return@launch
@@ -486,7 +495,7 @@ class CloudCommunityViewModel(
     }
 
     fun sendChatMessage(partner: CloudFarmerProfile, rawText: String, mediaData: String? = null) {
-        if (!canMessageUser(partner.userId)) {
+        if (!canMessageUser(partner.userId, partner.isOfficer)) {
             _feedbackMessage.value = "Follow & acceptance required before messaging ${partner.displayName}."
             return
         }

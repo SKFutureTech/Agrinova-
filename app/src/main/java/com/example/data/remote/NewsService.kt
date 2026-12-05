@@ -8,6 +8,9 @@ import com.example.data.model.AppLanguage
 import com.example.data.model.NewsArticle
 import com.google.firebase.Firebase
 import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.ThinkingLevel
+import com.google.firebase.ai.type.generationConfig
+import com.google.firebase.ai.type.thinkingConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
@@ -34,7 +37,15 @@ class NewsService(
     private val cacheDao: CommunityAndCacheDao
 ) {
     private val translateModel by lazy {
-        Firebase.ai.generativeModel("gemini-3.5-flash-lite")
+        Firebase.ai.generativeModel(
+            modelName = "gemini-3.5-flash-lite",
+            generationConfig = generationConfig {
+                maxOutputTokens = 1024
+                thinkingConfig = thinkingConfig {
+                    thinkingLevel = ThinkingLevel.MINIMAL
+                }
+            }
+        )
     }
 
     private val stateTermsGu = mapOf(

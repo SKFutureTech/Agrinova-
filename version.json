@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 2,
-  "latestVersionName": "1.0.2",
-  "apkUrl": "https://github.com/SKFutureTech/Agrinova-/releases/download/v1.0.2/AgriNova-v1.0.2.apk",
-  "releaseNotes": "1. Updated to AgriNova v1.0.2 (Code 2)\n2. Added Privacy Policy viewer in Settings -> About & App Updates\n3. Improved GitHub Releases Self-Update & Follow-Gated Messaging Security",
+  "latestVersionCode": 3,
+  "latestVersionName": "1.0.3",
+  "apkUrl": "https://github.com/SKFutureTech/Agrinova-/releases/download/v1.0.3/AgriNova-v1.0.3.apk",
+  "releaseNotes": "1. Updated to AgriNova v1.0.3 (Code 3)\n2. Fixed Live Bajar Bhav using real-time Agmarknet APMC daily rates (All Crops & All India filters + district chips + range bar)\n3. Fixed AI Krishi Professor & Mandi AI Advisor (Firebase AI Logic App Check provisioning)",
   "forceUpdate": false
 }

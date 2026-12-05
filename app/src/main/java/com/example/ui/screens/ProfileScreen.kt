@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -126,6 +127,8 @@ fun ProfileScreen(
     var showDistrictPublic by remember(prof.showDistrictPublic) { mutableStateOf(prof.showDistrictPublic) }
     var showCropsPublic by remember(prof.showCropsPublic) { mutableStateOf(prof.showCropsPublic) }
     var showExperiencePublic by remember(prof.showExperiencePublic) { mutableStateOf(prof.showExperiencePublic) }
+    var role by remember(prof.role) { mutableStateOf(prof.role.ifBlank { "FARMER" }) }
+    var officerSpecialty by remember(prof.officerSpecialty) { mutableStateOf(prof.officerSpecialty) }
 
     var avatarUri by remember(prof.avatarUri) { mutableStateOf(prof.avatarUri) }
     var pendingAvatarBase64 by remember { mutableStateOf<String?>(null) }
@@ -160,7 +163,9 @@ fun ProfileScreen(
                 showVillagePublic = showVillagePublic,
                 showDistrictPublic = showDistrictPublic,
                 showCropsPublic = showCropsPublic,
-                showExperiencePublic = showExperiencePublic
+                showExperiencePublic = showExperiencePublic,
+                role = role,
+                officerSpecialty = if (role == "OFFICER") officerSpecialty.trim() else ""
             )
             if (cloudVm != null) {
                 cloudVm.syncProfileAndBackup(
@@ -239,7 +244,9 @@ fun ProfileScreen(
             showVillagePublic = showVillagePublic,
             showDistrictPublic = showDistrictPublic,
             showCropsPublic = showCropsPublic,
-            showExperiencePublic = showExperiencePublic
+            showExperiencePublic = showExperiencePublic,
+            role = role,
+            officerSpecialty = if (role == "OFFICER") officerSpecialty.trim() else ""
         )
         if (cloudVm != null) {
             cloudVm.syncProfileAndBackup(
@@ -448,6 +455,45 @@ fun ProfileScreen(
                     minLines = 2,
                     modifier = Modifier.fillMaxWidth().testTag("profile_bio_input")
                 )
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "🧑‍🏫 ${mainVm.l3("ભૂમિકા (Farmer / Krishi Officer)", "भूमिका (Farmer / Krishi Officer)", "Account Role")}",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    FilterChip(
+                        selected = role == "FARMER",
+                        onClick = { role = "FARMER" },
+                        label = { Text(mainVm.l3("👨‍🌾 ખેડૂત", "👨‍🌾 किसान", "👨‍🌾 Farmer")) },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("profile_role_farmer")
+                    )
+                    FilterChip(
+                        selected = role == "OFFICER",
+                        onClick = { role = "OFFICER" },
+                        label = { Text(mainVm.l3("🧑‍🏫 કૃષિ અધિકારી", "🧑‍🏫 कृषि अधिकारी", "🧑‍🏫 Krishi Officer")) },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("profile_role_officer")
+                    )
+                }
+                if (role == "OFFICER") {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = officerSpecialty,
+                        onValueChange = { officerSpecialty = it },
+                        label = {
+                            Text(
+                                mainVm.l3(
+                                    "કૃષિ વિષય / હોદ્દો",
+                                    "कृषि विशेषज्ञता / पद",
+                                    "Officer Specialty / Designation"
+                                )
+                            )
+                        },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("profile_officer_specialty_input")
+                    )
+                }
             }
         }
 

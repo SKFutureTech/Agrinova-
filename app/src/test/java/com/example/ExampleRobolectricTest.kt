@@ -355,16 +355,16 @@ class ExampleRobolectricTest {
     fun `app update json parser and FileProvider URI resolution work cleanly`() {
         val sampleJson = """
             {
-              "latestVersionCode": 3,
-              "latestVersionName": "1.0.3",
-              "apkUrl": "https://github.com/exampleuser/agrinova/releases/download/v1.0.3/app-release.apk",
+              "latestVersionCode": 4,
+              "latestVersionName": "1.0.4",
+              "apkUrl": "https://github.com/exampleuser/agrinova/releases/download/v1.0.4/app-release.apk",
               "releaseNotes": "Bug fixes and speed improvements",
               "forceUpdate": true
             }
         """.trimIndent()
         val parsed = com.example.update.AppUpdateInfo.fromJson(sampleJson)
-        assertEquals(3L, parsed.latestVersionCode)
-        assertEquals("1.0.3", parsed.latestVersionName)
+        assertEquals(4L, parsed.latestVersionCode)
+        assertEquals("1.0.4", parsed.latestVersionName)
         assertEquals(true, parsed.forceUpdate)
         assertTrue(parsed.releaseNotes.contains("Bug fixes"))
 
@@ -382,8 +382,8 @@ class ExampleRobolectricTest {
         val app = ApplicationProvider.getApplicationContext<AgriNovaApplication>()
         val repo = app.container.appUpdateRepository
         val installed = repo.getInstalledAppVersion()
-        assertEquals(2L, installed.versionCode)
-        assertEquals("1.0.2", installed.versionName)
+        assertEquals(3L, installed.versionCode)
+        assertEquals("1.0.3", installed.versionName)
         assertTrue(parsed.latestVersionCode > installed.versionCode)
 
         val updatesDir = java.io.File(app.cacheDir, com.example.update.AppUpdateConfig.UPDATES_CACHE_DIR).apply { mkdirs() }
@@ -409,6 +409,112 @@ class ExampleRobolectricTest {
             "https://raw.githubusercontent.com/kartik/AgriNova/main/version.json",
             com.example.update.AppUpdateConfig.normalizeGitHubRepoOrUrl("https://raw.githubusercontent.com/kartik/AgriNova/main/version.json")
         )
+    }
+
+    @Test
+    fun `krishi officer role and specialty persist across onboarding, update, and cloud restore`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repo = UserPreferencesRepository(context)
+        repo.saveOnboardingProfile(
+            name = "Dr. Arvind Patel",
+            village = "Anand",
+            bigha = 2.0,
+            district = "Anand",
+            state = "Gujarat",
+            role = "OFFICER",
+            officerSpecialty = "Agronomy & Soil Professor (KVK)"
+        )
+        val onboarded = repo.profileFlow.first()
+        assertTrue(onboarded.isOfficer)
+        assertEquals("OFFICER", onboarded.role)
+        assertEquals("Agronomy & Soil Professor (KVK)", onboarded.officerSpecialty)
+
+        val cloudOfficer = com.example.firebase.CloudFarmerProfile(
+            userId = "officer_uid_1",
+            farmerId = "KJR-882211",
+            displayName = "Dr. Arvind Patel",
+            role = "OFFICER",
+            officerSpecialty = "Plant Pathology Professor"
+        )
+        assertTrue(cloudOfficer.isOfficer)
+        assertTrue(!com.example.firebase.CloudFarmerProfile(role = "FARMER").isOfficer)
+
+        repo.updateProfile(onboarded.copy(role = "FARMER", officerSpecialty = "Should clear"))
+        val reverted = repo.profileFlow.first()
+        assertTrue(!reverted.isOfficer)
+        assertEquals("FARMER", reverted.role)
+        assertEquals("", reverted.officerSpecialty)
+
+        repo.restoreCloudProfile(
+            uid = "officer_uid_1",
+            profile = reverted.copy(
+                role = "OFFICER",
+                officerSpecialty = "Crop Protection Specialist"
+            ),
+            points = 25,
+            markOnboarded = true
+        )
+        val restored = repo.profileFlow.first()
+        assertTrue(restored.isOfficer)
+        assertEquals("Crop Protection Specialist", restored.officerSpecialty)
+    }
+
+    @Test
+    fun `voice command routes krishi professor and adhikari queries to krishi_officer`() {
+        val app = ApplicationProvider.getApplicationContext<AgriNovaApplication>()
+        val vm = com.example.ui.viewmodel.MainViewModel(app)
+        vm.routeVoiceCommand("ask krishi professor about cotton bollworm")
+        assertEquals("krishi_officer", vm.voiceNavEvent.value)
+        vm.consumeVoiceNavEvent()
+
+        vm.routeVoiceCommand("કૃષિ અધિકારી સાથે વાત કરવી છે")
+        assertEquals("krishi_officer", vm.voiceNavEvent.value)
+        vm.consumeVoiceNavEvent()
+    }
+
+    @Test
+    fun `live mandi json parser handles Agmarknet feed and fuzzy crop matching`() {
+        val sampleJson = """
+            {
+              "data": [
+                {
+                  "date": "2026-12-04",
+                  "state": "Gujarat",
+                  "district": "Ahmedabad",
+                  "market": "Dhandhuka APMC",
+                  "commodity": "Cotton",
+                  "variety": "Other",
+                  "grade": "FAQ",
+                  "min_price": 9350,
+                  "max_price": 9535,
+                  "modal_price": 9460
+                },
+                {
+                  "date": "2026-12-04",
+                  "state": "Gujarat",
+                  "district": "Ahmedabad",
+                  "market": "Mandal APMC",
+                  "commodity": "Cummin Seed(Jeera)",
+                  "variety": "Local",
+                  "grade": "FAQ",
+                  "min_price": 22400,
+                  "max_price": 25255,
+                  "modal_price": 24500
+                }
+              ]
+            }
+        """.trimIndent()
+        val parsed = com.example.data.remote.MandiService.parseDharunMandiJson(sampleJson)
+        assertEquals(2, parsed.size)
+        assertEquals("Dhandhuka APMC", parsed[0].market)
+        assertEquals(9460.0, parsed[0].modalPricePerQuintal, 0.01)
+        assertEquals("FAQ", parsed[0].variety)
+        assertEquals("Local • FAQ", parsed[1].variety)
+
+        val jeeraCrop = com.example.data.payload.AppCatalogConstants.MANDI_CROP_OPTIONS.first { it.en == "Cumin" }
+        val filtered = com.example.data.remote.MandiService.filterRecordsByCrop(parsed, jeeraCrop)
+        assertEquals(1, filtered.size)
+        assertEquals("Mandal APMC", filtered[0].market)
     }
 }
 

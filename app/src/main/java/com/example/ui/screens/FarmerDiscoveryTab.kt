@@ -67,7 +67,7 @@ import com.example.ui.viewmodel.MainViewModel
 import java.util.Locale
 
 private enum class DiscoverFilter {
-    ALL, BY_ID, SAME_STATE, SAME_DISTRICT, SIMILAR_CROPS, FOLLOWING, FOLLOWERS
+    ALL, OFFICERS, BY_ID, SAME_STATE, SAME_DISTRICT, SIMILAR_CROPS, FOLLOWING, FOLLOWERS
 }
 
 fun matchesFarmerIdQuery(farmerId: String, rawQuery: String): Boolean {
@@ -119,11 +119,13 @@ fun FarmerDiscoveryContent(
             .toSet()
     }
 
+    val myCloudProfile by cloudVm.myPublicProfile.collectAsStateWithLifecycle()
+
     selectedFarmer?.let { target ->
         val incomingReq = incomingRequestMap[target.userId]
         val isFollowingTarget = followingIds.contains(target.userId)
         val isReqSent = sentRequestIds.contains(target.userId)
-        val canChat = isFollowingTarget || followerIds.contains(target.userId)
+        val canChat = isFollowingTarget || followerIds.contains(target.userId) || target.isOfficer || (myCloudProfile?.isOfficer == true)
         FarmerPublicProfileDialog(
             farmer = target,
             isSelf = target.userId == cloudVm.currentUserId,
@@ -236,6 +238,14 @@ fun FarmerDiscoveryContent(
                     modifier = Modifier.heightIn(min = 48.dp)
                 )
                 FilterChip(
+                    selected = filter == DiscoverFilter.OFFICERS,
+                    onClick = { filter = DiscoverFilter.OFFICERS },
+                    label = { Text("🧑‍🏫 ${mainVm.l3("કૃષિ અધિકારી", "कृषि अधिकारी", "Krishi Officers")}") },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("discover_chip_officers")
+                )
+                FilterChip(
                     selected = filter == DiscoverFilter.BY_ID,
                     onClick = { filter = DiscoverFilter.BY_ID },
                     leadingIcon = {
@@ -304,6 +314,7 @@ fun FarmerDiscoveryContent(
                 val filtered = farmersState.data.filter { f ->
                     val matchesFilter = when (filter) {
                         DiscoverFilter.ALL, DiscoverFilter.BY_ID -> true
+                        DiscoverFilter.OFFICERS -> f.isOfficer
                         DiscoverFilter.SAME_STATE -> f.state.equals(myProfile.state, ignoreCase = true)
                         DiscoverFilter.SAME_DISTRICT -> f.district.isNotBlank() && f.district.equals(myProfile.district, ignoreCase = true)
                         DiscoverFilter.SIMILAR_CROPS -> {
@@ -401,7 +412,24 @@ fun FarmerDiscoveryContent(
                                 }
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("${farmer.displayName}${if (isSelf) " (You)" else ""}", fontWeight = FontWeight.Bold)
+                                    Text(
+                                        text = "${if (farmer.isOfficer) "🧑‍🏫 " else ""}${farmer.displayName}${if (isSelf) " (You)" else ""}",
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    if (farmer.isOfficer) {
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = MaterialTheme.colorScheme.tertiaryContainer
+                                        ) {
+                                            Text(
+                                                text = "🧑‍🏫 ${farmer.officerSpecialty.ifBlank { mainVm.l3("કૃષિ અધિકારી", "कृषि अधिकारी", "Krishi Officer") }}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -441,7 +469,7 @@ fun FarmerDiscoveryContent(
                                     val isBusy = pendingFollowUids.contains(farmer.userId)
                                     val isSentPending = sentRequestIds.contains(farmer.userId)
                                     val incomingReq = incomingRequestMap[farmer.userId]
-                                    val canChat = isFollowing || followerIds.contains(farmer.userId)
+                                    val canChat = isFollowing || followerIds.contains(farmer.userId) || farmer.isOfficer || (myCloudProfile?.isOfficer == true)
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -568,7 +596,21 @@ fun FarmerPublicProfileDialog(
         onDismissRequest = onDismiss,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("👨‍🌾 ${farmer.displayName}", fontWeight = FontWeight.Bold)
+                Text("${if (farmer.isOfficer) "🧑‍🏫" else "👨‍🌾"} ${farmer.displayName}", fontWeight = FontWeight.Bold)
+                if (farmer.isOfficer) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.tertiaryContainer
+                    ) {
+                        Text(
+                            text = "🧑‍🏫 ${farmer.officerSpecialty.ifBlank { mainVm.l3("કૃષિ અધિકારી / પ્રોફેસર", "कृषि अधिकारी / प्रोफ़ेसर", "Krishi Officer / Professor") }}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = MaterialTheme.colorScheme.primaryContainer

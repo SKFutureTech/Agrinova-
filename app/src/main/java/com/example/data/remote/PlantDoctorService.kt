@@ -14,13 +14,22 @@ import com.example.data.model.PayloadBundle
 import com.example.data.model.SymptomInfo
 import com.example.data.payload.LocalizationHelper
 import com.google.firebase.Firebase
+import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.QuotaExceededException
+import com.google.firebase.ai.type.RequestTimeoutException
+import com.google.firebase.ai.type.ServerException
+import com.google.firebase.ai.type.ThinkingLevel
 import com.google.firebase.ai.type.content
+import com.google.firebase.ai.type.generationConfig
+import com.google.firebase.ai.type.thinkingConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
@@ -85,8 +94,23 @@ class PlantDoctorService(
     private val context: Context,
     private val httpClient: OkHttpClient
 ) {
-    private val visionModel by lazy {
-        Firebase.ai.generativeModel("gemini-3.8-flash")
+    private fun createVisionModel(modelName: String, level: ThinkingLevel): GenerativeModel =
+        Firebase.ai.generativeModel(
+            modelName = modelName,
+            generationConfig = generationConfig {
+                maxOutputTokens = 2048
+                thinkingConfig = thinkingConfig {
+                    thinkingLevel = level
+                }
+            }
+        )
+
+    private val primaryVisionModel by lazy {
+        createVisionModel("gemini-4-hydrogen", ThinkingLevel.LOW)
+    }
+
+    private val fallbackVisionModel by lazy {
+        createVisionModel("gemini-3.5-flash-lite", ThinkingLevel.MINIMAL)
     }
 
     suspend fun loadScaledBitmap(uri: Uri, maxDim: Int = 1024): Bitmap? = withContext(Dispatchers.IO) {
@@ -561,16 +585,34 @@ class PlantDoctorService(
             "Confidence (low/medium/high), Symptoms seen, Treatment (organic first, then chemical with common product names and dose per 15L pump), " +
             "and Prevention. If the photo is not a plant or is too unclear, state that clearly. Keep under 220 words."
 
+        val visionPrompt = content {
+            image(bitmap)
+            text(prompt)
+        }
         try {
-            val response = withTimeout(60_000L) {
-                visionModel.generateContent(
-                    content {
-                        image(bitmap)
-                        text(prompt)
-                    }
-                )
+            val text = try {
+                withTimeout(25_000L) {
+                    primaryVisionModel.generateContent(visionPrompt).text?.trim()
+                }
+            } catch (e: TimeoutCancellationException) {
+                currentCoroutineContext().ensureActive()
+                Log.w(PLANT_DOCTOR_TAG, "Primary vision model timed out; failing over", e)
+                withTimeout(35_000L) {
+                    fallbackVisionModel.generateContent(visionPrompt).text?.trim()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val msg = e.message.orEmpty().lowercase()
+                val isAuth = "app check" in msg || Regex("\\b(?:401|403)\\b").containsMatchIn(msg)
+                val isTransient = e is RequestTimeoutException || e is QuotaExceededException ||
+                    (e is ServerException && !isAuth)
+                if (!isTransient) throw e
+                Log.w(PLANT_DOCTOR_TAG, "Primary vision model hit transient error; failing over", e)
+                withTimeout(35_000L) {
+                    fallbackVisionModel.generateContent(visionPrompt).text?.trim()
+                }
             }
-            val text = response.text?.trim()
             if (text.isNullOrBlank()) {
                 GeminiVisionResult.Error("Gemini AI returned an empty analysis.")
             } else {
@@ -578,7 +620,7 @@ class PlantDoctorService(
             }
         } catch (e: TimeoutCancellationException) {
             Log.e(PLANT_DOCTOR_TAG, "Gemini AI Vision timed out", e)
-            GeminiVisionResult.Error("AI vision analysis timed out after 60 seconds. Please try again.")
+            GeminiVisionResult.Error("AI vision analysis timed out. Please try again.")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
