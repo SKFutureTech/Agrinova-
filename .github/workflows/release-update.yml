@@ -49,10 +49,10 @@ jobs:
         run: |
           if [ ! -f debug.keystore ]; then
             if [ -n "$DEBUG_KEYSTORE_B64" ]; then
-              echo "$DEBUG_KEYSTORE_B64" | base64 -d > debug.keystore
+              printf '%s' "$DEBUG_KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > debug.keystore
               echo "Decoded debug.keystore from DEBUG_KEYSTORE_BASE64 secret."
             elif [ -f debug.keystore.base64 ]; then
-              base64 -d debug.keystore.base64 > debug.keystore
+              tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore
               echo "Decoded debug.keystore from debug.keystore.base64 in repo."
             else
               echo "Generating fallback CI debug.keystore..."
@@ -70,13 +70,13 @@ jobs:
         run: |
           if [ ! -f app/google-services.json ]; then
             if [ -n "$GS_JSON_B64" ]; then
-              echo "$GS_JSON_B64" | base64 -d > app/google-services.json
+              printf '%s' "$GS_JSON_B64" | tr -d '\r\n ' | base64 -d > app/google-services.json
               echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON_B64 secret."
             elif [ -n "$GS_JSON_RAW" ]; then
               printf '%s\n' "$GS_JSON_RAW" > app/google-services.json
               echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON secret."
             else
-              echo "::error::app/google-services.json is missing! Upload app/google-services.json into app/ folder or set GOOGLE_SERVICES_JSON_B64 secret in GitHub Settings -> Secrets."
+              echo "::error::app/google-services.json missing! GitHub push stripped it: copy app/google-services.json from AI Studio and create app/google-services.json on GitHub (or add GOOGLE_SERVICES_JSON secret)."
               exit 1
             fi
           fi
