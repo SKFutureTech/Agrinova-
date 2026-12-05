@@ -63,6 +63,7 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material.icons.filled.SystemUpdate
 import com.example.ui.viewmodel.CloudCommunityViewModel
 import com.example.ui.viewmodel.CommunityProfileViewModel
@@ -213,6 +214,7 @@ fun SettingsScreen(
     var pinInput by remember { mutableStateOf("") }
     var showClearConfirm by remember { mutableStateOf(false) }
     var showEditUpdateUrlDialog by remember { mutableStateOf(false) }
+    var showPrivacyPolicyDialog by remember { mutableStateOf(false) }
     var draftVersionUrl by remember(configuredVersionUrl) { mutableStateOf(configuredVersionUrl) }
 
     val notifPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -271,6 +273,39 @@ fun SettingsScreen(
             dismissButton = {
                 TextButton(onClick = { showEditUpdateUrlDialog = false }) {
                     Text(mainVm.l3("રદ", "रद्द", "Cancel"))
+                }
+            }
+        )
+    }
+
+    if (showPrivacyPolicyDialog) {
+        AlertDialog(
+            onDismissRequest = { showPrivacyPolicyDialog = false },
+            icon = { Icon(Icons.Default.Policy, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+            title = { Text(mainVm.l3("પ્રાઇવસી પોલિસી", "प्राइवेसी पॉलिसी", "Privacy Policy")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "AgriNova respects your privacy. Google Sign-In and Firestore are used only to restore your farmer profile, KJR ID, and community features across reinstalls.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        text = "Private chats are locked behind accepted follow requests. Camera, Location, Microphone, and Install Packages permissions are used only when you explicitly start those actions.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        text = "Developer: S_Kartik • Contact: tunemaster20@gmail.com",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { showPrivacyPolicyDialog = false },
+                    modifier = Modifier.testTag("settings_privacy_close_button")
+                ) {
+                    Text(mainVm.l3("બરાબર", "ठीक है", "Close"))
                 }
             }
         )
@@ -566,6 +601,15 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(mainVm.l3("અપડેટ તપાસો", "अपडेट जांचें", "Check for Update"))
                     }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { showPrivacyPolicyDialog = true },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("settings_privacy_policy_button")
+                ) {
+                    Icon(Icons.Default.Policy, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(mainVm.l3("પ્રાઇવસી પોલિસી", "प्राइवेसी पॉलिसी", "Privacy Policy"))
                 }
             }
         }

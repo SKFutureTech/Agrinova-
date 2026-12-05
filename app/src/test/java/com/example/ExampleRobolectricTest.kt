@@ -355,16 +355,16 @@ class ExampleRobolectricTest {
     fun `app update json parser and FileProvider URI resolution work cleanly`() {
         val sampleJson = """
             {
-              "latestVersionCode": 2,
-              "latestVersionName": "1.0.2",
-              "apkUrl": "https://github.com/exampleuser/agrinova/releases/download/v1.0.2/app-release.apk",
+              "latestVersionCode": 3,
+              "latestVersionName": "1.0.3",
+              "apkUrl": "https://github.com/exampleuser/agrinova/releases/download/v1.0.3/app-release.apk",
               "releaseNotes": "Bug fixes and speed improvements",
               "forceUpdate": true
             }
         """.trimIndent()
         val parsed = com.example.update.AppUpdateInfo.fromJson(sampleJson)
-        assertEquals(2L, parsed.latestVersionCode)
-        assertEquals("1.0.2", parsed.latestVersionName)
+        assertEquals(3L, parsed.latestVersionCode)
+        assertEquals("1.0.3", parsed.latestVersionName)
         assertEquals(true, parsed.forceUpdate)
         assertTrue(parsed.releaseNotes.contains("Bug fixes"))
 
@@ -382,8 +382,8 @@ class ExampleRobolectricTest {
         val app = ApplicationProvider.getApplicationContext<AgriNovaApplication>()
         val repo = app.container.appUpdateRepository
         val installed = repo.getInstalledAppVersion()
-        assertTrue(installed.versionCode >= 1L)
-        assertTrue(installed.versionName.isNotBlank())
+        assertEquals(2L, installed.versionCode)
+        assertEquals("1.0.2", installed.versionName)
         assertTrue(parsed.latestVersionCode > installed.versionCode)
 
         val updatesDir = java.io.File(app.cacheDir, com.example.update.AppUpdateConfig.UPDATES_CACHE_DIR).apply { mkdirs() }

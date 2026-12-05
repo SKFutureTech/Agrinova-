@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 1,
-  "latestVersionName": "1.0",
-  "apkUrl": "https://github.com/SKFutureTech/Agrinova-/releases/download/v1.0/AgriNova-v1.0.apk",
-  "releaseNotes": "AgriNova v1.0 initial release with Plant Doctor leaf scanner, Farmer Community, and Self-Update.",
+  "latestVersionCode": 2,
+  "latestVersionName": "1.0.2",
+  "apkUrl": "https://github.com/SKFutureTech/Agrinova-/releases/download/v1.0.2/AgriNova-v1.0.2.apk",
+  "releaseNotes": "1. Updated to AgriNova v1.0.2 (Code 2)\n2. Added Privacy Policy viewer in Settings -> About & App Updates\n3. Improved GitHub Releases Self-Update & Follow-Gated Messaging Security",
   "forceUpdate": false
 }
